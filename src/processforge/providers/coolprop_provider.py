@@ -122,6 +122,12 @@ class CoolPropProvider(AbstractProvider):
             props["viscosity"] = math.exp(ln_visc)
         return props
 
+    def resolve_engine_version(self) -> "str | None":
+        """Installed CoolProp version via ``importlib.metadata``."""
+        from .engine_version import resolve_engine_version
+
+        return resolve_engine_version("coolprop")
+
     def compute_unit(
         self,
         unit_type: str,

@@ -49,6 +49,24 @@ class FestimProvider(BaseSimulationProvider):
             f"Registered sim_types: {sorted(get_registered_sim_types())}"
         )
 
+    def resolve_engine_version(self) -> "str | None":
+        """Installed FESTIM version (``importlib.metadata`` / module attr)."""
+        from ..engine_version import resolve_engine_version
+
+        return resolve_engine_version("festim")
+
+    @classmethod
+    def override_spec(cls):
+        """Inline override contract: provider-level output dir and unit-level
+        ``FestimModel`` fields (merged into ``solver_config``)."""
+        from processforge.engine_config import OverrideSpec
+
+        return OverrideSpec(
+            engine="festim",
+            provider_keys={"output_dir"},
+            unit_model=FestimModel,
+        )
+
     @classmethod
     def validate_material(cls, mat_name: str, mat_def: "MaterialDef", unit_cfg) -> list:
         """Validate FESTIM-specific material properties."""

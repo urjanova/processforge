@@ -69,6 +69,15 @@ class FlowsheetValidationError(ProcessforgeRunError):
     """Raised when a flowsheet fails schema or semantic validation."""
 
 
+class EngineOverrideError(FlowsheetValidationError):
+    """Raised when an inline engine override or version pin is invalid.
+
+    Covers unknown override keys, incompatible targets/scopes, malformed
+    override blocks, conflicting version aliases, and unsatisfied version pins
+    (detected before any simulation executes).
+    """
+
+
 class ProviderUnavailableError(ProcessforgeRunError):
     """Raised when a declared provider is unreachable or not installed."""
 
@@ -129,15 +138,20 @@ def _resolve_config(flowsheet: str | dict) -> tuple[dict, str]:
     """Load and validate a flowsheet from a path or dict.
 
     Returns ``(config, source_name)``.  Raises :class:`FlowsheetValidationError`
-    on any validation failure.  The input dict is deep-copied so validation
-    mutations (e.g. expanding ``material_mix`` into ``z``) do not leak back to
-    the caller.
+    on any validation failure and :class:`EngineOverrideError` on invalid
+    inline override/version-pin blocks.  The input dict is deep-copied so
+    validation mutations (e.g. expanding ``material_mix`` into ``z``) do not
+    leak back to the caller.
     """
+    from .engine_config import EngineConfigError
+
     if isinstance(flowsheet, dict):
         source_name = flowsheet.get("metadata", {}).get("name", "<dict>")
         raw = json.loads(json.dumps(flowsheet))
         try:
             config = _validate_config_impl(raw, source_name=source_name)
+        except EngineConfigError as exc:
+            raise EngineOverrideError(str(exc)) from exc
         except (JsonschemaValidationError, ValueError) as exc:
             raise FlowsheetValidationError(str(exc)) from exc
         return config, source_name
@@ -149,6 +163,8 @@ def _resolve_config(flowsheet: str | dict) -> tuple[dict, str]:
         raw = json.load(f)
     try:
         config = _validate_config_impl(raw, source_name=flowsheet)
+    except EngineConfigError as exc:
+        raise EngineOverrideError(str(exc)) from exc
     except (JsonschemaValidationError, ValueError) as exc:
         raise FlowsheetValidationError(str(exc)) from exc
     # Runtime providers need the original source path.
@@ -185,14 +201,43 @@ def _resolve_provider_url(cfg: dict, ptype: str) -> str:
     return url
 
 
-def _check_providers(config: dict, source_name: str) -> None:
+def _prepare_config(
+    config: dict,
+) -> tuple[dict, Any]:
+    """Resolve engine versions and apply inline overrides before execution.
+
+    Returns ``(effective_config, shared)``.  Contract violations are mapped to
+    :class:`EngineOverrideError` and unreachable containers to
+    :class:`ProviderUnavailableError` so callers get typed, actionable errors.
+    """
+    from .engine_config import EngineConfigError, prepare_engine_config
+    from .providers.errors import ProviderNotAvailableError
+
+    try:
+        return prepare_engine_config(
+            config,
+            health_max_attempts=HEALTH_MAX_ATTEMPTS,
+            health_retry_delay=HEALTH_RETRY_DELAY,
+        )
+    except EngineConfigError as exc:
+        raise EngineOverrideError(str(exc)) from exc
+    except ProviderNotAvailableError as exc:
+        raise ProviderUnavailableError(str(exc)) from exc
+
+
+def _check_providers(config: dict, source_name: str, shared: Any = None) -> None:
     """Verify all declared providers are reachable or importable.
 
     Mirrors ``cli.common.check_providers`` but raises
     :class:`ProviderUnavailableError` instead of ``SystemExit``.
+
+    When *shared* is supplied (from engine-config preparation) the container
+    ``/health`` payloads it already collected are reused — the worker is not
+    contacted a second time.
     """
     providers = config.get("providers", {})
     errors: list[str] = []
+    prepared_health = getattr(shared, "health", None) or {}
 
     if providers:
         logger.info("=== Provider / Container Health ===")
@@ -201,6 +246,15 @@ def _check_providers(config: dict, source_name: str) -> None:
         ptype = cfg.get("type", "")
         if is_containerized(ptype):
             url = _resolve_provider_url(cfg, ptype)
+            cached = prepared_health.get(name)
+            if cached:
+                logger.info(
+                    f"  [OK] {name} [{ptype}] {url} — "
+                    f"status={cached.get('status', '?')} "
+                    f"provider_type={cached.get('provider_type', '?')} "
+                    f"engine_version={cached.get('engine_version', 'n/a')}"
+                )
+                continue
             ok, info = False, "not probed"
             for attempt in range(1, HEALTH_MAX_ATTEMPTS + 1):
                 ok, info = _ping_provider_health(url, timeout=5)
@@ -293,6 +347,23 @@ def _log_active_providers(config: dict) -> None:
         logger.info("=== Active providers (local) ===")
         for entry in pips:
             logger.info(f"  → {entry}")
+
+
+def _run_info_with_provenance(
+    config: dict,
+    shared: Any,
+    x0: Any = None,
+    var_names: list[str] | None = None,
+):
+    """Build :class:`RunInfo` including engine version + effective config."""
+    return build_run_info(
+        config,
+        x0=x0,
+        var_names=var_names,
+        engine_versions=getattr(shared, "engine_versions", None),
+        effective_config=config,
+        applied_overrides=getattr(shared, "applied_overrides", None),
+    )
 
 
 def _artifact_uris_from_manifest(manifest: RunManifest | None) -> list[str]:
@@ -430,7 +501,8 @@ def run_flowsheet(
         validate_s3()
 
     config, source_name = _resolve_config(flowsheet)
-    _check_providers(config, source_name)
+    config, shared = _prepare_config(config)
+    _check_providers(config, source_name, shared)
     _log_active_providers(config)
 
     base_name = (
@@ -473,7 +545,7 @@ def run_flowsheet(
                 "No .pfarchive found — starting dynamic run from flowsheet defaults."
             )
 
-        fs = Flowsheet(config)
+        fs = Flowsheet(config, prepared=shared)
         fs.set_run_context(run_id, fhash)
         logger.info("=== Dynamic Results ===")
         results = fs.run()
@@ -495,13 +567,13 @@ def run_flowsheet(
                 f"Failed to build initial state vector: {exc}"
             ) from exc
 
-        run_info = build_run_info(config, x0=x0, var_names=var_names)
+        run_info = _run_info_with_provenance(config, shared, x0, var_names)
         snap_x, snap_vn, snap_backend, snap_ok = x0, var_names, "dynamic", True
     elif hydraulics_enabled:
         # Hydraulic network mode is not part of the equation-oriented solver;
         # use the native sequential/hydraulic engine so the steady state honours
         # pressure-driven flows and pressures.
-        fs = Flowsheet(config)
+        fs = Flowsheet(config, prepared=shared)
         fs.set_run_context(run_id, fhash)
         logger.info("=== Steady-State Hydraulic Results ===")
         results = fs.run()
@@ -521,12 +593,12 @@ def run_flowsheet(
             raise StatePersistenceError(
                 f"Failed to build initial state vector: {exc}"
             ) from exc
-        run_info = build_run_info(config, x0=x0, var_names=var_names)
+        run_info = _run_info_with_provenance(config, shared, x0, var_names)
         snap_x, snap_vn = x0, var_names
         snap_backend = "hydraulic"
         snap_ok = bool(getattr(fs, "converged", True))
     else:
-        fs = EOFlowsheet(config, backend=backend)
+        fs = EOFlowsheet(config, backend=backend, prepared=shared)
         fs.set_run_context(run_id, fhash)
         logger.info("=== Steady-State EO Results ===")
         results = fs.run()
@@ -541,7 +613,7 @@ def run_flowsheet(
                     "Steady-state simulation did NOT converge. Results may be unreliable."
                 )
 
-        run_info = build_run_info(config, x0=fs.x0, var_names=fs.var_names)
+        run_info = _run_info_with_provenance(config, shared, fs.x0, fs.var_names)
         snap_x, snap_vn = fs.x_converged, fs.var_names
         snap_backend = getattr(fs, "backend", "scipy")
         snap_ok = bool(getattr(fs, "converged", False))
@@ -552,7 +624,13 @@ def run_flowsheet(
 
     snapshot_id: str | None = None
     if (is_dynamic or snap_ok) and snap_x is not None:
-        meta = build_run_metadata(config, 1e-6, 50, snap_backend)
+        meta = build_run_metadata(
+            config,
+            1e-6,
+            50,
+            snap_backend,
+            engine_versions=getattr(shared, "engine_versions", None),
+        )
         snapshot_id = _save_snapshot_safe(
             archive,
             config,
@@ -622,7 +700,8 @@ def apply_flowsheet(
         validate_s3()
 
     config, source_name = _resolve_config(flowsheet)
-    _check_providers(config, source_name)
+    config, shared = _prepare_config(config)
+    _check_providers(config, source_name, shared)
 
     base_name = (
         flowsheet_basename(source_name)
@@ -654,7 +733,13 @@ def apply_flowsheet(
 
     # Parameter drift (only meaningful when topology is unchanged).
     drifted: list[str] = []
-    current_metadata = build_run_metadata(config, tolerance, max_iter, backend or "scipy")
+    current_metadata = build_run_metadata(
+        config,
+        tolerance,
+        max_iter,
+        backend or "scipy",
+        engine_versions=getattr(shared, "engine_versions", None),
+    )
     if state is not None and not topology_changed:
         mismatches = archive.validate_metadata(current_metadata, state)
         if mismatches:
@@ -684,7 +769,7 @@ def apply_flowsheet(
                 new_val = new_val.get(part, "") if isinstance(new_val, dict) else ""
             logger.warning(f"  {param}: {old_val!r} → {new_val!r}")
 
-    fs = EOFlowsheet(config, backend=backend)
+    fs = EOFlowsheet(config, backend=backend, prepared=shared)
     fs.saved_state = state if not topology_changed else None
     fs.solver_tol = tolerance
     fs.solver_max_iter = max_iter
@@ -710,7 +795,7 @@ def apply_flowsheet(
             metadata=current_metadata,
             parent_snapshot_id=state.snapshot_id if state is not None and not topology_changed else None,
         )
-        run_info = build_run_info(config, x0=fs.x0, var_names=fs.var_names)
+        run_info = _run_info_with_provenance(config, shared, fs.x0, fs.var_names)
         persist_run(archive, fs, run_id, results, run_info, config, base_name, snapshot_id)
         logger.info("=== Apply Summary ===")
         logger.info("  Status       : CONVERGED")
@@ -742,7 +827,7 @@ def apply_flowsheet(
         logger.warning("Direct solve failed. Attempting homotopy continuation...")
         solver = EOSolver(backend=fs.backend, tol=tolerance, max_iter=max_iter)
         run_id = make_run_id()
-        tmp_fs = EOFlowsheet(config, backend=backend)
+        tmp_fs = EOFlowsheet(config, backend=backend, prepared=shared)
         tmp_fs.set_run_context(run_id, fhash)
         manager = tmp_fs._build()
         try:
@@ -768,7 +853,9 @@ def apply_flowsheet(
                 metadata=current_metadata,
                 parent_snapshot_id=state.snapshot_id if state is not None and not topology_changed else None,
             )
-            run_info = build_run_info(config, x0=fs.x0, var_names=fs.var_names)
+            run_info = _run_info_with_provenance(
+                config, shared, fs.x0, fs.var_names
+            )
             persist_run(archive, tmp_fs, run_id, tmp_fs.results, run_info, config, base_name, snapshot_id)
             logger.info("Homotopy apply succeeded. New snapshot saved.")
             return _build_run_result(
