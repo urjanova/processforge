@@ -881,7 +881,7 @@ def prepare_engine_config(
                     f"Provider '{name}' (engine '{engine}'): unable to resolve "
                     f"runtime engine version: {exc}"
                 ) from exc
-            health_payloads[name] = dict(getattr(instance, "_health", {}) or {})
+            health_payloads[name] = dict(instance.health_payload or {})
         elif engine:
             resolved = resolve_engine_version(engine)
         resolved_versions[name] = resolved

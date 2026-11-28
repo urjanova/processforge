@@ -98,18 +98,18 @@ class UnitConfig(BaseModel):
     type: str
     material: Optional[int] = None
     provider: Optional[str] = None
-    inlets: list = []                                # JSON "in" key (stream feeds)
+    inlets: list = Field(default_factory=list)      # JSON "in" key (stream feeds)
     out: Optional[Union[str, list[str]]] = None
     retentate_out: Optional[str] = None
     permeate_out: Optional[str] = None
     sim_type: Optional[str] = None
-    solver_config: dict = {}
-    geometry_config: dict = {}
-    inputs: dict = {}                                # coupling decls: dotted path -> {ref: "unit.field", ...}
+    solver_config: dict = Field(default_factory=dict)
+    geometry_config: dict = Field(default_factory=dict)
+    inputs: dict = Field(default_factory=dict)       # coupling decls: dotted path -> {ref: "unit.field", ...}
     engine_version: Optional[str] = None             # PEP 440 pin (alias: "version")
     version: Optional[str] = None                    # alias of engine_version
-    overrides: list = []                             # parsed scoped override entries
-    extra: dict = {}
+    overrides: list = Field(default_factory=list)    # parsed scoped override entries
+    extra: dict = Field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, d: dict) -> "UnitConfig":
