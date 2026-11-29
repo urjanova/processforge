@@ -893,17 +893,24 @@ def apply_flowsheet(
                 f"{homotopy_result.stats.get('final_norm', '?'):.3e}, "
                 f"iterations={homotopy_result.stats.get('iterations', '?')}"
             )
+            tmp_xs = _collect_cross_sections(tmp_fs)
+            if tmp_xs:
+                current_metadata["cross_sections"] = {
+                    name: meta.model_dump() for name, meta in tmp_xs.items()
+                }
+            else:
+                current_metadata.pop("cross_sections", None)
             snapshot_id = _save_snapshot_safe(
                 archive,
                 config,
                 homotopy_result.x_solution,
-                fs.var_names,
+                tmp_fs.var_names,
                 metadata=current_metadata,
                 parent_snapshot_id=state.snapshot_id if state is not None and not topology_changed else None,
             )
             run_info = _run_info_with_provenance(
-                config, shared, fs.x0, fs.var_names,
-                cross_sections=_collect_cross_sections(tmp_fs),
+                config, shared, tmp_fs.x0, tmp_fs.var_names,
+                cross_sections=tmp_xs,
             )
             persist_run(archive, tmp_fs, run_id, tmp_fs.results, run_info, config, base_name, snapshot_id)
             logger.info("Homotopy apply succeeded. New snapshot saved.")
