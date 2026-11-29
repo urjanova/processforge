@@ -441,7 +441,7 @@ class OpenMCProvider(BaseSimulationProvider):
             solver_cfg.cross_sections, self._cross_sections
         )
         self._cross_sections_meta = xs_status
-        xs_path = _resolve_omc_path(solver_cfg.cross_sections or self._cross_sections)
+        xs_path = xs_status.resolved_path
         if xs_path:
             try:
                 self._check_cross_sections_path(xs_path)
