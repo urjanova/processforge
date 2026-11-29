@@ -126,6 +126,8 @@ def version_matches(resolved: Optional[str], spec: str) -> bool:
             f"falling back to limited string comparison for spec '{spec}'."
         )
         # Without a PEP 440 version we can only safely handle equality/inequality pins.
+        if "," in candidate:
+            return False
         if _looks_like_bare_version(candidate):
             return resolved == candidate
         if candidate.startswith(("==", "===")):
