@@ -57,6 +57,20 @@ class IdaesProvider(AbstractProvider):
             f"IdaesProvider: using property package '{self._package_name}'"
         )
 
+    def resolve_engine_version(self) -> "str | None":
+        """Installed IDAES version via ``importlib.metadata`` (``idaes-pse``)."""
+        from .engine_version import resolve_engine_version
+
+        return resolve_engine_version("idaes")
+
+    @classmethod
+    def override_spec(cls):
+        """Inline override contract: ``package`` may be overridden at provider
+        scope; IDAES defines no unit-scoped engine settings."""
+        from processforge.engine_config import OverrideSpec
+
+        return OverrideSpec(engine="idaes", provider_keys={"package"})
+
     def get_thermo_properties(self, stream: dict) -> dict:
         """Compute H, Cp, and K-values using the IDAES property package."""
         import idaes

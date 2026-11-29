@@ -98,25 +98,62 @@ class UnitConfig(BaseModel):
     type: str
     material: Optional[int] = None
     provider: Optional[str] = None
-    inlets: list = []                                # JSON "in" key (stream feeds)
+    inlets: list = Field(default_factory=list)      # JSON "in" key (stream feeds)
     out: Optional[Union[str, list[str]]] = None
     retentate_out: Optional[str] = None
     permeate_out: Optional[str] = None
     sim_type: Optional[str] = None
-    solver_config: dict = {}
-    geometry_config: dict = {}
-    inputs: dict = {}                                # coupling decls: dotted path -> {ref: "unit.field", ...}
-    extra: dict = {}
+    solver_config: dict = Field(default_factory=dict)
+    geometry_config: dict = Field(default_factory=dict)
+    inputs: dict = Field(default_factory=dict)       # coupling decls: dotted path -> {ref: "unit.field", ...}
+    engine_version: Optional[str] = None             # PEP 440 pin (alias: "version")
+    version: Optional[str] = None                    # alias of engine_version
+    overrides: list = Field(default_factory=list)    # parsed scoped override entries
+    extra: dict = Field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, d: dict) -> "UnitConfig":
-        """Construct from a raw unit config dict."""
+        """Construct from a raw unit config dict.
+
+        The ``version`` alias is normalised into the canonical
+        ``engine_version`` field (conflicting aliases are rejected by the
+        flowsheet validator before this point).
+
+        Inline override blocks (``overrides`` / ``<engine>_overrides``) are
+        normalized into scoped entries (``{"values", "versions", "targets"}``);
+        the effective (merged) configuration is produced by
+        :func:`processforge.engine_config.prepare_engine_config` — deferred so
+        ``UnitConfig.from_dict`` stays free of container I/O.
+        """
+        from .engine_config import _normalize_entries, is_override_key
+
         raw_in = d.get("in", [])
         inlets = [raw_in] if isinstance(raw_in, str) else list(raw_in or [])
         known_keys = cls.model_fields.keys() - {"extra", "inlets"}
         known = {k: v for k, v in d.items() if k in known_keys}
-        extra = {k: v for k, v in d.items() if k not in known_keys and k != "in"}
-        return cls(inlets=inlets, **known, extra=extra)
+        # ``overrides`` is parsed below from the raw blocks (both the generic
+        # and every ``<engine>_overrides`` alias); drop the raw value so it is
+        # not passed twice.
+        known.pop("overrides", None)
+        # ``version`` is an alias of ``engine_version`` — keep one canonical key.
+        pin = known.pop("engine_version", None)
+        alias = known.pop("version", None)
+        if pin is None:
+            pin = alias
+        known["engine_version"] = pin
+        known["version"] = None
+        extra = {
+            k: v for k, v in d.items()
+            if k not in known_keys and k != "in" and not is_override_key(k)
+        }
+        overrides: list = []
+        for block_key in sorted(k for k in d if is_override_key(k)):
+            engine = (
+                block_key[: -len("_overrides")] if block_key != "overrides" else None
+            )
+            entries, _ = _normalize_entries("Unit", "<unit>", engine, {block_key: d[block_key]})
+            overrides.extend(entries)
+        return cls(inlets=inlets, overrides=overrides, **known, extra=extra)
 
 
 # ---------------------------------------------------------------------------
@@ -570,6 +607,16 @@ class RunInfo(BaseModel):
 
     This structure is written to the Zarr ``run_info`` group by
     ``save_results_zarr`` and is produced by ``build_run_info``.
+
+    Besides the usual environment fingerprints it records the *engine*
+    provenance introduced with inline overrides / version pinning:
+
+    * ``engine_versions`` — ``{"providers": {...}, "units": {...}}`` maps each
+      owner to ``{"engine", "pinned_version", "resolved_version"}``.
+    * ``effective_config`` — the effective configuration (simulation intent
+      with the matching inline overrides applied).
+    * ``applied_overrides`` — the audit trail of every override entry that
+      was applied.
     """
 
     git_hash: str
@@ -582,6 +629,9 @@ class RunInfo(BaseModel):
     pkg_versions: dict[str, str] = {}
     x0: Optional[list[float]] = None
     var_names: Optional[list[str]] = None
+    engine_versions: dict = Field(default_factory=dict)
+    effective_config: dict = Field(default_factory=dict)
+    applied_overrides: list = Field(default_factory=list)
 
     def as_dict(self) -> dict:
         """Dict view for compatibility with older call sites."""

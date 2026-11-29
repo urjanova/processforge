@@ -36,9 +36,16 @@ class EOFlowsheet:
             ODE units are not supported in steady-state EO mode).
     """
 
-    def __init__(self, config: dict, backend: str | None = None) -> None:
+    def __init__(
+        self,
+        config: dict,
+        backend: str | None = None,
+        prepared=None,
+    ) -> None:
         logger.info("Initializing EOFlowsheet")
         self.config = config
+        self.source_config = config
+        self._prepared = prepared
         # Resolve backend: explicit arg > simulation.backend > simulation.default_backend > "scipy"
         sim_cfg = config.get("simulation", {})
         self.backend = (
@@ -50,6 +57,16 @@ class EOFlowsheet:
         self._provider_map: ProviderMap | None = None
         self.solver_tol: float = 1e-6
         self.solver_max_iter: int = 50
+        # Populated by :meth:`_build` once the engine configuration is prepared.
+        self.effective_config = (
+            prepared.effective_config if prepared is not None else config
+        )
+        self.engine_versions: dict = (
+            prepared.engine_versions if prepared is not None else {}
+        )
+        self.applied_overrides: list = (
+            prepared.applied_overrides if prepared is not None else []
+        )
 
     def set_run_context(self, run_id: str | None = None, flowsheet_hash: str | None = None) -> None:
         """Store run-level metadata so containerized providers can tag artifacts."""
@@ -190,13 +207,28 @@ class EOFlowsheet:
 
     def _build(self) -> GlobalJacobianManager:
         """Parse config, build units, register everything with the manager."""
+        from processforge.engine_config import ensure_prepared
+
+        effective_config, shared = ensure_prepared(
+            self.source_config, self._prepared
+        )
+        self._prepared = shared
+        self.effective_config = effective_config
+        self.engine_versions = shared.engine_versions
+        self.applied_overrides = shared.applied_overrides
+        # The EO system is assembled from the effective configuration
+        # (simulation intent + matching inline overrides).
+        self.config = effective_config
+
         self._check_no_tank()
         self._check_provider_backend_compat()
 
         from processforge.providers.manager import build_provider_map
         from processforge.types import FlowsheetConfig
-        flowsheet_cfg = FlowsheetConfig.from_dict(self.config)
-        self._provider_map = build_provider_map(flowsheet_cfg.providers, flowsheet_cfg)
+        flowsheet_cfg = FlowsheetConfig.from_dict(effective_config)
+        self._provider_map = build_provider_map(
+            flowsheet_cfg.providers, flowsheet_cfg, shared=shared
+        )
 
         components = self._collect_components()
         logger.info(f"EOFlowsheet: components = {components}")

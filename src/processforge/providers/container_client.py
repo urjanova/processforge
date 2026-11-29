@@ -58,6 +58,10 @@ class ContainerProviderClient(AbstractProvider):
         self._provider_config: Optional["ProviderConfig"] = None
         self._materials: dict = {}
         self._initialized: bool = False
+        # Cached /health payload (status, provider_type, engine_version, …).
+        self._health: Optional[dict] = None
+        self._health_max_attempts: int = 6
+        self._health_retry_delay: float = 5.0
         # Run context, set by the framework so container-side artifact uploads
         # carry the same run_id / flowsheet_hash as the on-host archive.
         self._run_context: Optional["RunContext"] = None
@@ -65,6 +69,28 @@ class ContainerProviderClient(AbstractProvider):
     def set_run_context(self, context: "RunContext") -> None:
         """Store run-level metadata for subsequent /run calls."""
         self._run_context = context
+
+    def configure_health_retries(
+        self, max_attempts: int, retry_delay: float
+    ) -> None:
+        """Set the ``/health`` polling policy used when probing the worker."""
+        self._health_max_attempts = int(max_attempts)
+        self._health_retry_delay = float(retry_delay)
+
+    def configure_url(self, url: Optional[str]) -> None:
+        """Pre-set the worker service URL.
+
+        Used by the engine-config preparation layer so the version probe hits
+        the *configured* endpoint instead of the catalog default.  Passing
+        ``None`` leaves the URL unset — it is then derived from the provider
+        config (or the catalog default port) when needed.
+        """
+        self._url = url.rstrip("/") if url else None
+
+    @property
+    def health_payload(self) -> dict:
+        """The cached ``/health`` payload (empty until the worker is probed)."""
+        return dict(self._health or {})
 
     # ------------------------------------------------------------------
     # Helpers
@@ -125,21 +151,83 @@ class ContainerProviderClient(AbstractProvider):
         self._materials = dict(flowsheet_config.materials)
         self._provider_config = provider_config
 
-        try:
-            req = urllib.request.Request(f"{self._url}/health", method="GET")
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                health = json.loads(resp.read().decode())
-            logger.info(
-                f"ContainerProviderClient connected to {self._url} — "
-                f"status={health.get('status')}"
-            )
-        except (urllib.error.URLError, OSError, TimeoutError) as exc:
-            raise ProviderNotAvailableError(
-                f"Provider '{self._ptype}' service unreachable at {self._url}. "
-                f"Ensure the container is running: pf init <flowsheet>"
-            ) from exc
-
+        health = self._probe_health()
+        logger.info(
+            f"ContainerProviderClient connected to {self._url} — "
+            f"status={health.get('status')} "
+            f"engine_version={health.get('engine_version', 'n/a')}"
+        )
         self._initialized = True
+
+    def _probe_health(self, use_cache: bool = True) -> dict:
+        """GET ``/health`` (with retry/poll) and cache the payload.
+
+        A container spun up by ``pf init`` may take a few seconds to become
+        ready, so the probe polls a handful of times before failing.  When a
+        cached payload exists (instance already probed during
+        ``prepare_engine_config``) it is reused so the worker is contacted once.
+        """
+        import time as _time
+
+        if use_cache and self._health is not None:
+            return self._health
+        if not self._url:
+            raise RuntimeError(
+                "ContainerProviderClient has no URL — call initialize() first."
+            )
+        last_exc: Optional[Exception] = None
+        for attempt in range(1, self._health_max_attempts + 1):
+            try:
+                req = urllib.request.Request(f"{self._url}/health", method="GET")
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    health = json.loads(resp.read().decode())
+                self._health = health if isinstance(health, dict) else {}
+                return self._health
+            except (urllib.error.URLError, OSError, TimeoutError, ValueError) as exc:
+                last_exc = exc
+                if attempt < self._health_max_attempts:
+                    logger.info(
+                        f"Waiting for '{self._ptype}' container to become "
+                        f"healthy at {self._url}… "
+                        f"(attempt {attempt}/{self._health_max_attempts})"
+                    )
+                    _time.sleep(self._health_retry_delay)
+        raise ProviderNotAvailableError(
+            f"Provider '{self._ptype}' service unreachable at {self._url}: "
+            f"{last_exc}. Ensure the container is running: pf init <flowsheet>"
+        )
+
+    def resolve_engine_version(self) -> Optional[str]:
+        """Return the engine version reported by the worker's ``/health``.
+
+        The worker resolves its runtime version inside the container (see
+        ``processforge.api.serve``).  Probes the health endpoint exactly once
+        (cached for later use).
+        """
+        if self._health is None:
+            if self._url is None:
+                if self._provider_config is not None:
+                    self._url = self._resolve_url(self._provider_config)
+                else:
+                    port = get_provider_default_port(self._ptype) or 9000
+                    self._url = f"http://localhost:{port}"
+            self._probe_health()
+        return (self._health or {}).get("engine_version") or None
+
+    def override_spec(self):
+        """Override contract of the engine this client talks to.
+
+        Override validation happens CLI-side, so the allow-lists come from the
+        real provider class — importing it is safe (engine libraries are
+        imported lazily inside ``initialize``/``run_simulation``).
+        """
+        try:
+            from .registry import get_provider_class
+
+            provider_cls = get_provider_class(self._ptype)
+        except (ValueError, ImportError):
+            return None
+        return provider_cls.override_spec()
 
     def get_thermo_properties(self, stream: dict) -> dict:
         raise NotImplementedError(

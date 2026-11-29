@@ -109,6 +109,9 @@ def _store_run_info(root, run_info: RunInfo | dict) -> None:
             initial_guess/
                 x0          – float64 array  (length = n_vars)
                 .attrs      → var_names  (JSON list of string labels)
+            engine_versions   – JSON string (provider/unit version provenance)
+            effective_config  – JSON string (intent + applied overrides)
+            applied_overrides – JSON string (override audit trail)
     """
     run_info_dict = _normalize_run_info(run_info)
     ri_group = root.create_group("run_info")
@@ -130,6 +133,14 @@ def _store_run_info(root, run_info: RunInfo | dict) -> None:
     if pkg_versions:
         pkg_group = ri_group.create_group("pkg_versions")
         pkg_group.attrs.update({k: str(v) for k, v in pkg_versions.items()})
+
+    # Nested provenance payloads are stored as JSON strings so the Zarr store
+    # stays readable by any client (no custom codecs required).
+    for key in ("engine_versions", "effective_config", "applied_overrides"):
+        payload = run_info_dict.get(key)
+        if not payload:
+            continue
+        ri_group.attrs[key] = json.dumps(payload, default=str, sort_keys=True)
 
     x0 = run_info_dict.get("x0")
     if x0 is not None:
@@ -203,6 +214,14 @@ def _build_schema(root) -> ResultSchema:
                     schema.processforge_version = ri.attrs[key]
         if "pkg_versions" in ri:
             prov["pkg_versions"] = dict(ri["pkg_versions"].attrs)
+        for key in ("engine_versions", "effective_config", "applied_overrides"):
+            raw = ri.attrs.get(key)
+            if not raw:
+                continue
+            try:
+                prov[key] = json.loads(raw)
+            except (TypeError, ValueError):
+                prov[key] = raw
         if prov:
             schema.provenance = prov
 

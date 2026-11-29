@@ -12,7 +12,7 @@ pattern used for solver backends:
 from __future__ import annotations
 
 from collections.abc import MutableMapping
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from loguru import logger
 from pydantic import BaseModel, ConfigDict
@@ -23,6 +23,9 @@ from .base import AbstractProvider
 from .coolprop_provider import CoolPropProvider
 from .errors import ProviderNotAvailableError
 from .registry import get_provider_class, is_containerized
+
+if TYPE_CHECKING:
+    from processforge.engine_config import SharedPreparation
 
 _BUILTIN_DEFAULT_KEY = "__coolprop__"
 _DEFAULT_KEY = "__default__"
@@ -133,9 +136,6 @@ class ProviderMap(MutableMapping[str, AbstractProvider]):
             f"thermo provider is configured. Declare 'thermo_provider' on the unit "
             f"or ensure 'coolprop' is declared in 'providers'."
         )
-        raise ValueError(
-            "No provider specified and no default provider configured."
-        )
 
     def _default_name(self) -> Optional[str]:
         """Return the key under which the default provider is stored, if any."""
@@ -150,6 +150,7 @@ class ProviderMap(MutableMapping[str, AbstractProvider]):
 def build_provider_map(
     providers_config: dict[str, ProviderConfig],
     flowsheet_config: FlowsheetConfig,
+    shared: Optional["SharedPreparation"] = None,
 ) -> ProviderMap:
     """Parse the ``providers`` block and return a ready-to-use provider map.
 
@@ -171,21 +172,34 @@ def build_provider_map(
     Args:
         providers_config: Mapping of provider name → typed provider config.
         flowsheet_config: Typed representation of the full flowsheet config.
+        shared: Optional :class:`~processforge.engine_config.SharedPreparation`
+            produced by ``prepare_engine_config``.  Containerized provider
+            instances it carries (already probed for ``/health``) are reused
+            so the worker is contacted once — not twice — per run.
 
     Returns:
         Initialised :class:`ProviderMap`.
     """
+    shared_instances = (shared.provider_instances if shared is not None else {}) or {}
+
     # Step 1: instantiate every declared provider.
     providers: dict[str, AbstractProvider] = {}
     for name, cfg in providers_config.items():
         ptype = cfg.type
-        if is_containerized(ptype):
+        instance: AbstractProvider | None = shared_instances.get(name)
+        if instance is not None:
+            # Reuse the instance created (and health-probed) during
+            # prepare_engine_config — the worker is contacted once, not twice.
+            logger.info(
+                f"Reusing prepared provider '{name}' (type='{ptype}')"
+            )
+        elif is_containerized(ptype):
             # Containerized providers (OpenMC, FESTIM, …) run their backend
             # inside a Docker container; the CLI only needs a thin HTTP client
             # that talks to the container's provider_server.py.
             from .container_client import ContainerProviderClient
 
-            instance: AbstractProvider = ContainerProviderClient(ptype)
+            instance = ContainerProviderClient(ptype)
             logger.info(
                 f"Initialized provider '{name}' (type='{ptype}') via container client"
             )

@@ -57,6 +57,9 @@ def build_run_info(
     config: dict,
     x0: np.ndarray | None = None,
     var_names: list[str] | None = None,
+    engine_versions: dict | None = None,
+    effective_config: dict | None = None,
+    applied_overrides: list | None = None,
 ) -> RunInfo:
     """Build a run_info metadata dict for provenance tracking.
 
@@ -66,6 +69,13 @@ def build_run_info(
                    initial conditions (dynamic mode).
         var_names: Human-readable label for each element of x0 (e.g.
                    ``"feed/T"``, ``"feed/P"``, ``"product/z_H2O"``).
+        engine_versions: Engine version provenance keyed by
+                   ``{"providers": {...}, "units": {...}}``; each entry records
+                   ``engine`` / ``pinned_version`` / ``resolved_version``.
+        effective_config: The effective configuration (intent + applied inline
+                   overrides).  Defaults to *config* when omitted.
+        applied_overrides: Audit trail of the override entries that were
+                   applied during preparation.
 
     Returns:
         A :class:`RunInfo` instance suitable for passing to
@@ -89,6 +99,9 @@ def build_run_info(
         pkg_versions=_package_versions(_KEY_PACKAGES),
         x0=x0_list,
         var_names=list(var_names) if var_names is not None else None,
+        engine_versions=dict(engine_versions or {}),
+        effective_config=dict(effective_config or config),
+        applied_overrides=list(applied_overrides or []),
     )
 
 

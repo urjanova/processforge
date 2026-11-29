@@ -156,6 +156,7 @@ def _validate_config_impl(config: dict, source_name: str) -> dict:
         check_stream_connectivity,
         _check_material_semantics,
         _check_provider_references,
+        _check_engine_overrides,
         _check_provider_unit_configs,
         _check_coupling_refs,
     ):
@@ -601,6 +602,32 @@ def _check_material_semantics(config: dict) -> None:
 
     if errors:
         raise ValueError("\n".join(errors))
+
+
+# ---------------------------------------------------------------------------
+# Inline engine overrides / version pins
+# ---------------------------------------------------------------------------
+
+def _check_engine_overrides(config: dict) -> None:
+    """Validate inline ``engine_version`` pins and override blocks statically.
+
+    Delegates to :func:`processforge.engine_config.validate_engine_overrides`,
+    which checks (without contacting any provider runtime): conflicting
+    ``engine_version``/``version`` aliases, ``<engine>_overrides`` engine
+    compatibility, ``targets``/``versions`` shape and syntax, and override key
+    allow-lists owned by each provider class.  Runtime-dependent checks
+    (pin vs resolved version) happen at run preparation time.
+
+    Raises:
+        EngineConfigError: With every reported problem (aggregated).  It is a
+            :class:`ValueError` subclass so generic validators still catch it,
+            but it can be distinguished from schema/connectivity failures.
+    """
+    from ..engine_config import EngineConfigError, validate_engine_overrides
+
+    errors = validate_engine_overrides(config)
+    if errors:
+        raise EngineConfigError("\n".join(f"❌ {e}" for e in errors))
 
 
 # ---------------------------------------------------------------------------
