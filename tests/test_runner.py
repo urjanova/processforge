@@ -139,3 +139,46 @@ def test_provider_unavailable_error(tmp_path, monkeypatch):
 def test_run_flowsheet_invalid_config():
     with pytest.raises(FlowsheetValidationError):
         run_flowsheet({"providers": {}, "streams": {}, "units": {}})
+
+
+def test_run_flowsheet_rejects_invalid_inline_override(tmp_path, monkeypatch, hydraulic_flowsheet_dict):
+    """An unknown override key fails before the simulation starts."""
+    from processforge.runner import EngineOverrideError
+
+    monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(tmp_path))
+    config = json.loads(json.dumps(hydraulic_flowsheet_dict))
+    config["providers"]["openmc"] = {"type": "openmc", "overrides": {"nope": 1}}
+
+    with pytest.raises(
+        EngineOverrideError, match="unknown provider-scope override key 'nope'"
+    ):
+        run_flowsheet(config)
+
+
+def test_run_flowsheet_rejects_unsatisfied_engine_pin(tmp_path, monkeypatch, hydraulic_flowsheet_dict):
+    """An unsatisfied engine pin fails before the simulation starts."""
+    from processforge.runner import EngineOverrideError
+
+    monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(tmp_path))
+    config = json.loads(json.dumps(hydraulic_flowsheet_dict))
+    config["providers"]["coolprop"]["engine_version"] = "9999.0"
+
+    with pytest.raises(EngineOverrideError, match="version pin '9999.0' is not satisfied"):
+        run_flowsheet(config)
+
+
+def test_run_flowsheet_records_engine_provenance(tmp_path, monkeypatch, hydraulic_flowsheet_dict):
+    """The persisted manifest carries versions + effective config + audit trail."""
+    monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(tmp_path))
+
+    result = run_flowsheet(hydraulic_flowsheet_dict)
+
+    with open(result.manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    provenance = manifest["provenance"]
+
+    assert set(provenance["engine_versions"]) == {"providers", "units"}
+    assert provenance["engine_versions"]["providers"]["coolprop"]["engine"] == "coolprop"
+    assert provenance["engine_versions"]["units"]["pump_1"]["resolved_version"]
+    assert provenance["effective_config"]["providers"]["coolprop"]["type"] == "coolprop"
+    assert provenance["applied_overrides"] == []

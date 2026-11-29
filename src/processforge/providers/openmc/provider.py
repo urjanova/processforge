@@ -131,6 +131,25 @@ class OpenMCProvider(BaseSimulationProvider):
         """Release provider state."""
         super().teardown()
 
+    def resolve_engine_version(self) -> "str | None":
+        """Installed OpenMC version (``importlib.metadata`` / module attr)."""
+        from ..engine_version import resolve_engine_version
+
+        return resolve_engine_version("openmc")
+
+    @classmethod
+    def override_spec(cls):
+        """Inline override contract: provider-level deployment knobs and
+        unit-level ``OpenMCSetting`` fields (merged into ``solver_config``)."""
+        from processforge.engine_config import OverrideSpec
+        from processforge.schemas.openmc.openmc_model import OpenMCSetting
+
+        return OverrideSpec(
+            engine="openmc",
+            provider_keys={"output_dir", "cross_sections"},
+            unit_model=OpenMCSetting,
+        )
+
     @classmethod
     def validate_material(cls, mat_name: str, mat_def, unit_cfg) -> list:
         """Validate OpenMC-specific material properties."""

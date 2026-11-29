@@ -197,7 +197,7 @@ class StateManager:
         saved_metadata = state.metadata if isinstance(state, SnapshotState) else state.get("metadata", {})
         mismatches = []
 
-        for key in {"version", "flowsheet_hash", "solver_settings"}:
+        for key in {"version", "flowsheet_hash", "solver_settings", "engine_versions"}:
             current_val = current_metadata.get(key)
             saved_val = saved_metadata.get(key)
             if current_val is not None and saved_val is not None and current_val != saved_val:

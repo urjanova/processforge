@@ -102,3 +102,157 @@ Recycle streams require no special configuration. Any stream produced as the `ou
   "pipe_1": { "in": "after_tank", "out": "recycle", ... }
 }
 ```
+
+## Engine version pins and inline overrides
+
+A flowsheet describes **simulation intent** with `metadata`, `materials`,
+`material_mixes`, `streams`, `units`, and `simulation`. Engine-specific
+settings must not be smuggled into those sections. Instead, declare them
+inline on the provider or unit that owns them:
+
+| Key | Where | Purpose |
+|-----|-------|---------|
+| `engine_version` (alias `version`) | provider or unit | PEP 440 pin the resolved engine must satisfy |
+| `overrides` | provider or unit | Generic engine settings for that owner |
+| `<engine>_overrides` | provider or unit | Engine-specific settings, e.g. `openmc_overrides`, `festim_overrides` |
+
+There are no external override files. `engine_version` is canonical; `version`
+is accepted as an alias. Declaring both with different values is an error.
+
+### Version pins
+
+```json
+"providers": {
+  "openmc": { "type": "openmc", "engine_version": ">=0.15,<1.0" }
+},
+"units": {
+  "core": { "type": "SolverUnit", "provider": "openmc", "version": "0.15.3", ... }
+}
+```
+
+A bare version such as `"0.15.3"` means an exact match. Operator strings
+(`>=`, `<`, `~=`, `!=`, …) form ranges; comma-separated constraints are AND-ed.
+Versions are resolved before the simulation starts:
+
+* Docker-backed engines (OpenMC, FESTIM) report their version from the worker's
+  `/health` endpoint. The configured `url` is used for that probe, and the
+  result is cached so the worker is contacted only once per run.
+* Python-backed engines (CoolProp, IDAES) use the installed distribution
+  version via `importlib.metadata` (with a module `__version__` fallback).
+
+An unsatisfied pin fails the run before any unit executes.
+
+### Override blocks
+
+An override block is either a **flat map** (one unscoped entry) or a **list of
+scoped entries**:
+
+```json
+"providers": {
+  "openmc": {
+    "type": "openmc",
+    "overrides": { "output_dir": "outputs/openmc-alt" }
+  }
+},
+"units": {
+  "core": {
+    "type": "SolverUnit",
+    "provider": "openmc",
+    "sim_type": "eigenvalue_reactor",
+    "solver_config": { "batches": 20 },
+    "openmc_overrides": [
+      {
+        "values": { "batches": 100 },
+        "versions": [">=0.15,<1.0"],
+        "targets": ["unit:core", "engine:openmc"]
+      },
+      {
+        "values": { "batches": 200 },
+        "versions": [">=0.16"]
+      }
+    ]
+  }
+}
+```
+
+Each scoped entry understands:
+
+* `values` — a non-empty map of engine settings to merge (required).
+* `versions` — PEP 440 specifier strings; the entry applies when the resolved
+  engine version matches **at least one** of them.
+* `targets` — `unit:<name>`, `provider:<name>`, `engine:<type>`, or a bare name;
+  the entry applies when at least one matches the owner.
+
+Scopes are disjoint:
+
+* **Provider scope** (a block on a provider) patches the *provider
+  configuration* (`output_dir`, `cross_sections`, `package`, …). Its targets
+  may only name providers (or an engine).
+* **Unit scope** (a block on a unit) deep-merges into the targeted unit's
+  `solver_config`. Its targets may only name units (or an engine).
+
+Deployment keys (`type`, `url`, `docker_image`) can never be overridden. An
+entry without `targets` applies only to the owner that declared it. Within a
+scope, entries are applied in declaration order (providers first, then units;
+each block top-to-bottom) and later applicable entries win via recursive deep
+merge. `overrides` and `<engine>_overrides` cannot both appear on one owner,
+and an `<engine>_overrides` alias must match the owner's engine.
+
+Allowed keys are owned by the provider, not the framework:
+
+| Engine | Provider-scope keys | Unit-scope keys |
+|--------|---------------------|-----------------|
+| OpenMC | `output_dir`, `cross_sections` | `OpenMCSetting` fields (merged into `solver_config`) |
+| FESTIM | `output_dir` | `FestimModel` fields (merged into `solver_config`) |
+| IDAES | `package` | none |
+| CoolProp | none | none |
+
+Unknown keys, deployment keys, unknown or incompatible targets, malformed
+blocks, conflicting aliases, invalid specifiers, and unsatisfied version pins
+all fail **before** simulation starts. `pf validate` reports the static subset
+of these without contacting any provider runtime; `pf run` / `pf apply` perform
+the full resolution.
+
+### Provenance
+
+Every successful run records, in the manifest `provenance` and the Zarr
+`run_info` group:
+
+* `engine_versions.providers.<name>` and `engine_versions.units.<name>` with
+  `engine`, `pinned_version`, and `resolved_version`;
+* `effective_config` — the simulation intent with applied overrides and
+  normalized pins (override control blocks stripped);
+* `applied_overrides` — the audit trail of every override entry applied,
+  including its source block, target/version scopes, and values.
+
+Warm starts also compare `engine_versions` against the checkpoint so an engine
+upgrade is reported as drift rather than silently reused.
+
+### Worked example
+
+`flowsheets/closed-loop-chain-overrides.json` is the closed-loop recycle demo
+run through IDAES with a version-scoped provider override:
+
+```json
+"providers": {
+  "idaes": {
+    "type": "idaes",
+    "engine_version": ">=2.0",
+    "overrides": [
+      {
+        "values": { "package": "ideal_pure_thermo" },
+        "versions": [">=2.0"],
+        "targets": ["provider:idaes"]
+      }
+    ]
+  },
+  "coolprop": { "type": "coolprop" }
+}
+```
+
+CoolProp is declared as well because it supplies stream thermo properties;
+units still select IDAES explicitly for their hydraulic calculations.
+
+It validates with `pf validate` without contacting any provider runtime.
+Executing it requires `pip install "processforge[idaes]"` (IDAES is a local,
+Python-backed engine — no container is needed).

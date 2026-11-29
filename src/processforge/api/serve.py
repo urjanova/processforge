@@ -23,11 +23,34 @@ PROVIDER_TYPE = os.environ.get("PROVIDER_TYPE", "")
 DEFAULT_PORT = int(os.environ.get("PORT", "9000"))
 
 
+def _resolve_worker_engine_version() -> str | None:
+    """Resolve the engine version installed *inside* this worker container.
+
+    Resolution order (all local — no engine import required beyond metadata):
+    1. ``PROCESSFORGE_ENGINE_VERSION`` environment override;
+    2. ``importlib.metadata`` distribution version;
+    3. the engine package's ``__version__`` attribute.
+    """
+    forced = os.environ.get("PROCESSFORGE_ENGINE_VERSION")
+    if forced:
+        return forced
+    if not PROVIDER_TYPE:
+        return None
+    try:
+        from processforge.providers.engine_version import resolve_engine_version
+
+        return resolve_engine_version(PROVIDER_TYPE)
+    except Exception:  # noqa: BLE001 — never break /health on metadata lookup
+        logger.debug(f"Could not resolve engine version for '{PROVIDER_TYPE}'.")
+        return None
+
+
 @app.get("/health")
 def health():
     return {
         "status": "ready",
         "provider_type": PROVIDER_TYPE,
+        "engine_version": _resolve_worker_engine_version(),
     }
 
 

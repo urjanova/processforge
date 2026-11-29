@@ -83,11 +83,23 @@ def validate_snapshot_config(state: "SnapshotState", base_name: str) -> None:
 # Metadata
 # ---------------------------------------------------------------------------
 
-def build_run_metadata(config: dict, solver_tol: float, solver_max_iter: int, backend: str) -> dict:
-    """Build run metadata for checkpoint storage."""
+def build_run_metadata(
+    config: dict,
+    solver_tol: float,
+    solver_max_iter: int,
+    backend: str,
+    engine_versions: dict | None = None,
+) -> dict:
+    """Build run metadata for checkpoint storage.
+
+    ``engine_versions`` records the resolved engine versions for every
+    provider/unit; it lets :meth:`ProcessStateArchive.validate_metadata`
+    surface engine drift between runs (a container/package upgrade invalidates
+    a warm start just like a changed flowsheet does).
+    """
     config_bytes = json.dumps(config, sort_keys=True).encode("utf-8")
     flowsheet_hash = hashlib.sha256(config_bytes).hexdigest()[:16]
-    return {
+    metadata = {
         "version": _pf_version,
         "flowsheet_hash": flowsheet_hash,
         "solver_settings": {
@@ -96,6 +108,9 @@ def build_run_metadata(config: dict, solver_tol: float, solver_max_iter: int, ba
             "backend": backend,
         },
     }
+    if engine_versions:
+        metadata["engine_versions"] = engine_versions
+    return metadata
 
 
 def display_backend(config: dict, eo_backend: str) -> str:

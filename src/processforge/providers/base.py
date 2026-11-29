@@ -133,6 +133,36 @@ class AbstractProvider(ABC):
             "(e.g. openmc)."
         )
 
+    # ------------------------------------------------------------------
+    # Engine version pinning / inline overrides (optional hooks)
+    # ------------------------------------------------------------------
+
+    def resolve_engine_version(self) -> "str | None":
+        """Return the active runtime version of this provider's engine.
+
+        Python-backed providers resolve the installed package version via
+        ``importlib.metadata``; containerized providers (the HTTP client)
+        resolve it from the worker's ``/health`` endpoint.  Returning ``None``
+        means the version could not be resolved — fatal only when the
+        flowsheet declares a version pin or a version-scoped override.
+
+        The default returns ``None`` for engines without version metadata.
+        """
+        return None
+
+    @classmethod
+    def override_spec(cls) -> "object | None":
+        """Return the inline-override contract for this provider's engine.
+
+        Returns an :class:`~processforge.engine_config.OverrideSpec` (allowed
+        provider-scoped keys, allowed unit-scoped keys, optional Pydantic
+        model whose top-level fields form the unit allow-list and validate
+        values) or ``None`` when the engine supports no inline overrides
+        (the default).  Providers own their allow-lists so unknown override
+        keys fail fast with an actionable error.
+        """
+        return None
+
     @classmethod
     def validate_material(
         cls,

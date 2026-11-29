@@ -22,6 +22,18 @@ _DEFAULT_T = 298.15
 _DEFAULT_P = 101325.0
 
 
+def _is_control_key(key: str) -> bool:
+    """True for keys that carry the override contract rather than unit intent.
+
+    ``engine_version`` / ``version`` pins and every ``overrides`` /
+    ``<engine>_overrides`` block are consumed by the engine-config
+    preparation layer and must never reach a unit constructor.
+    """
+    from .engine_config import is_override_key
+
+    return key in ("engine_version", "version") or is_override_key(key)
+
+
 def _build_unit(unit_name, unit_config, provider_map):
     """Instantiate a single unit from its config dict."""
     unit_type = unit_config["type"]
@@ -31,7 +43,11 @@ def _build_unit(unit_name, unit_config, provider_map):
         raise ValueError(f"Unknown unit type: {unit_type}")
     unit = unit_class(
         unit_name,
-        **{k: v for k, v in unit_config.items() if k not in _UNIT_META_KEYS},
+        **{
+            k: v
+            for k, v in unit_config.items()
+            if k not in _UNIT_META_KEYS and not _is_control_key(k)
+        },
     )
     if "material" in unit_config:
         unit.material = unit_config["material"]
@@ -106,15 +122,27 @@ class Flowsheet:
                 including time-series data for dynamic units.
     """
 
-    def __init__(self, config):
+    def __init__(self, config, prepared=None):
         logger.info("Initializing Flowsheet")
         self.config = config
+        self.source_config = config
+        self._prepared = prepared
         self.units = {}
         self.streams = {}
         self.tear_streams = set()
         self.has_recycles = False
         self._hydraulic_network = None
         self._tank_outlet_streams = {}
+        # Populated by :meth:`run` once the engine configuration is prepared.
+        self.effective_config = (
+            prepared.effective_config if prepared is not None else config
+        )
+        self.engine_versions: dict = (
+            prepared.engine_versions if prepared is not None else {}
+        )
+        self.applied_overrides: list = (
+            prepared.applied_overrides if prepared is not None else []
+        )
 
     def set_run_context(self, run_id: str | None = None, flowsheet_hash: str | None = None) -> None:
         """Store run-level metadata so containerized providers can tag artifacts."""
@@ -236,8 +264,23 @@ class Flowsheet:
         """
 
         logger.info("Starting simulation")
-        flowsheet_cfg = FlowsheetConfig.from_dict(self.config)
-        provider_map = build_provider_map(providers_config=flowsheet_cfg.providers, flowsheet_config=flowsheet_cfg)
+        from .engine_config import ensure_prepared
+
+        effective_config, shared = ensure_prepared(self.source_config, self._prepared)
+        self._prepared = shared
+        self.effective_config = effective_config
+        self.engine_versions = shared.engine_versions
+        self.applied_overrides = shared.applied_overrides
+        # The simulation runs on the effective configuration (intent + the
+        # inline overrides that applied to this run).
+        self.config = effective_config
+
+        flowsheet_cfg = FlowsheetConfig.from_dict(effective_config)
+        provider_map = build_provider_map(
+            providers_config=flowsheet_cfg.providers,
+            flowsheet_config=flowsheet_cfg,
+            shared=shared,
+        )
         self._provider_map = provider_map
         apply_run_context(provider_map, getattr(self, "_run_context", None))
         self.engine_outputs: dict = {}

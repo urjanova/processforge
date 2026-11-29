@@ -8,6 +8,56 @@
     "units",
     "simulation"
   ],
+  "$defs": {
+    "engine_version_pin": {
+      "type": "string",
+      "description": "PEP 440 version pin for the engine that executes this block's units. A bare version (e.g. '0.15.3') means exact match; operators (>=, <, ~=, …) form ranges. Validated against the resolved runtime (container /health) or installed package version before execution."
+    },
+    "override_entry": {
+      "type": "object",
+      "required": ["values"],
+      "properties": {
+        "values": {
+          "type": "object",
+          "description": "Engine settings to merge. Provider scope patches the provider config; unit scope deep-merges into solver_config.",
+          "minProperties": 1
+        },
+        "versions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "PEP 440 specifier strings; the entry applies when the resolved engine version matches at least one."
+        },
+        "targets": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Targets ('unit:<name>', 'provider:<name>', 'engine:<type>', or a bare name); the entry applies when at least one matches the owner."
+        }
+      },
+      "additionalProperties": false
+    },
+    "override_block": {
+      "oneOf": [
+        { "$ref": "#/$defs/override_entry" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/override_entry" },
+          "minItems": 1
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Flat shorthand: a key -> value map applied as one unscoped entry. It must not use the scoped-entry keys ('values', 'versions', 'targets').",
+          "not": {
+            "anyOf": [
+              { "required": ["values"] },
+              { "required": ["versions"] },
+              { "required": ["targets"] }
+            ]
+          }
+        }
+      ]
+    }
+  },
   "properties": {
     "providers": {
       "type": "object",
@@ -47,7 +97,22 @@
             "docker_image": {
               "type": "string",
               "description": "Docker image for containerized providers (openmc, festim). Overrides the catalog default when set."
-            }
+            },
+            "engine_version": {
+              "$ref": "#/$defs/engine_version_pin"
+            },
+            "version": {
+              "$ref": "#/$defs/engine_version_pin"
+            },
+            "overrides": {
+              "$ref": "#/$defs/override_block"
+            },
+            "openmc_overrides": { "$ref": "#/$defs/override_block" },
+            "festim_overrides": { "$ref": "#/$defs/override_block" },
+            "coolprop_overrides": { "$ref": "#/$defs/override_block" },
+            "idaes_overrides": { "$ref": "#/$defs/override_block" },
+            "cantera_overrides": { "$ref": "#/$defs/override_block" },
+            "modelica_overrides": { "$ref": "#/$defs/override_block" }
           },
           "additionalProperties": true
         }
@@ -414,7 +479,22 @@
             "material": {
               "type": "integer",
               "description": "id of the material this unit is made of"
-            }
+            },
+            "engine_version": {
+              "$ref": "#/$defs/engine_version_pin"
+            },
+            "version": {
+              "$ref": "#/$defs/engine_version_pin"
+            },
+            "overrides": {
+              "$ref": "#/$defs/override_block"
+            },
+            "openmc_overrides": { "$ref": "#/$defs/override_block" },
+            "festim_overrides": { "$ref": "#/$defs/override_block" },
+            "coolprop_overrides": { "$ref": "#/$defs/override_block" },
+            "idaes_overrides": { "$ref": "#/$defs/override_block" },
+            "cantera_overrides": { "$ref": "#/$defs/override_block" },
+            "modelica_overrides": { "$ref": "#/$defs/override_block" }
           },
           "additionalProperties": true,
           "allOf": [
