@@ -433,32 +433,28 @@ class OpenMCProvider(BaseSimulationProvider):
 
         run_dir = self._resolve_run_dir()
 
-        # Resolve and classify the effective cross-section library (unit
-        # override > provider config > OPENMC_CROSS_SECTIONS env).  The status
-        # is recorded on every EngineOutput so the run metadata can attribute
-        # success/failure to the cross-section library configuration.
-        xs_status = _resolve_cross_sections(
-            solver_cfg.cross_sections, self._cross_sections
-        )
-        self._cross_sections_meta = xs_status
-        xs_path = xs_status.resolved_path
-        if xs_path:
-            try:
-                self._check_cross_sections_path(xs_path)
-            except RuntimeError as exc:
-                logger.error(
-                    f"OpenMCProvider: '{sim_type}' cross-section check failed: {exc}"
-                )
-                err = classify_run_error("openmc", exc)
-                failed = make_failed_output("openmc", sim_type, run_dir, err)
-                failed.diagnostics["cross_sections"] = xs_status.model_dump()
-                return failed
-
-        # Runs spawn a fresh `openmc` subprocess that reads OPENMC_CROSS_SECTIONS
-        # from the environment. That env var is process-global, so the whole
-        # export+run window is serialized.
+        # Resolve and run with OPENMC_CROSS_SECTIONS while holding the same
+        # process-global lock. Other OpenMC runs may temporarily mutate this
+        # env var, so resolution and the spawned subprocess must share the lock.
         with _OPENMC_RUN_LOCK:
             original_xs = os.environ.get("OPENMC_CROSS_SECTIONS")
+            xs_status = _resolve_cross_sections(
+                solver_cfg.cross_sections, self._cross_sections
+            )
+            self._cross_sections_meta = xs_status
+            xs_path = xs_status.resolved_path
+            if xs_path:
+                try:
+                    self._check_cross_sections_path(xs_path)
+                except RuntimeError as exc:
+                    logger.error(
+                        f"OpenMCProvider: '{sim_type}' cross-section check failed: {exc}"
+                    )
+                    err = classify_run_error("openmc", exc)
+                    failed = make_failed_output("openmc", sim_type, run_dir, err)
+                    failed.diagnostics["cross_sections"] = xs_status.model_dump()
+                    return failed
+
             if xs_path:
                 os.environ["OPENMC_CROSS_SECTIONS"] = str(xs_path)
             try:
