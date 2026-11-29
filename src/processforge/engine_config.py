@@ -78,6 +78,10 @@ PROTECTED_PROVIDER_KEYS = {"type", "url", "docker_image"}
 #: Prefix forms understood in override ``targets``.
 _TARGET_PREFIXES = ("unit:", "provider:", "engine:")
 
+#: Keys that belong to the scoped-entry form and must not appear at the top
+#: level of a flat-map shorthand override block.
+_RESERVED_ENTRY_KEYS = frozenset({"values", "versions", "targets"})
+
 #: Unit-config keys that carry the override contract and must never reach
 #: unit constructors (``flowsheet._build_unit`` splats unknown keys).
 UNIT_META_OVERRIDE_KEYS = ("engine_version", "version", GENERIC_OVERRIDE_KEY)
@@ -264,6 +268,16 @@ def _normalize_block_value(
         if not value:
             raise EngineConfigError(
                 f"{owner_kind} '{owner_name}': '{source}' must not be empty."
+            )
+        reserved_present = _RESERVED_ENTRY_KEYS & set(value)
+        if reserved_present:
+            raise EngineConfigError(
+                f"{owner_kind} '{owner_name}': '{source}' flat-map shorthand "
+                f"contains reserved scoped-entry key(s) "
+                f"{sorted(reserved_present)}. These keys belong to the "
+                "list-of-entries form; wrap the entry in a list, e.g. "
+                f"'{source}': [{{\"values\": ..., \"versions\": [...], "
+                "\"targets\": [...]}]."
             )
         return [{"values": value, "versions": [], "targets": []}]
     if isinstance(value, list):

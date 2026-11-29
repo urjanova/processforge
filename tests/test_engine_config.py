@@ -162,6 +162,28 @@ def test_static_validation_unknown_unit_key():
     assert any("unknown unit-scope override key 'nope'" in e for e in errors)
 
 
+@pytest.mark.parametrize(
+    ("reserved", "flat_value"),
+    [
+        ("values", {"batches": 100}),
+        ("versions", [">=0.15"]),
+        ("targets", ["unit:solver"]),
+    ],
+)
+def test_static_validation_rejects_reserved_flat_map_keys(reserved, flat_value):
+    """A flat-map dict using scoped-entry keys must be wrapped in a list."""
+    errors = validate_engine_overrides(_config(overrides={reserved: flat_value}))
+    assert any(
+        "flat-map shorthand" in e and reserved in e for e in errors
+    )
+
+
+def test_prepare_rejects_reserved_flat_map_keys():
+    """The runtime path rejects the same malformed shorthand."""
+    with pytest.raises(EngineConfigError, match="flat-map shorthand"):
+        prepare_engine_config(_config(overrides={"values": {"batches": 100}}))
+
+
 def test_static_validation_deployment_key_rejected():
     errors = validate_engine_overrides(_config(overrides={"url": "http://evil"}))
     assert any("deployment key" in e for e in errors)
