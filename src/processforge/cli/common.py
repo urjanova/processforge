@@ -124,7 +124,7 @@ def build_run_metadata(
             if isinstance(meta, CrossSectionsStatus):
                 normalised[name] = meta.model_dump()
             elif isinstance(meta, dict):
-                normalised[name] = meta
+                normalised[name] = CrossSectionsStatus.model_validate(meta).model_dump()
         if normalised:
             metadata["cross_sections"] = normalised
     return metadata
