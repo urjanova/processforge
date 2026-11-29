@@ -12,7 +12,7 @@ from processforge.providers.base_simulation_provider import BaseSimulationProvid
 from processforge.providers.errors import ProviderNotAvailableError, classify_run_error, make_failed_output
 from processforge.providers.registry import register_provider
 from processforge.schemas.openmc.openmc_model import OpenMCSetting
-from processforge.types import EngineOutput, OutputProvenance
+from processforge.types import CrossSectionsStatus, EngineOutput, OutputProvenance
 
 from .build_helpers import OpenMCBuildHelpers
 from .result_extraction import extract_results
@@ -27,6 +27,45 @@ def _resolve_omc_path(path: Optional[str]) -> Optional[str]:
     if path is None:
         return None
     return os.path.expandvars(path)
+
+
+def _resolve_cross_sections(
+    solver_cross_sections: Optional[str],
+    provider_cross_sections: Optional[str],
+) -> CrossSectionsStatus:
+    """Resolve and classify the effective OpenMC cross-section library.
+
+    Precedence mirrors the run path: a unit-level ``solver_config
+    .cross_sections`` override wins, then the provider-level ``cross_sections``,
+    then the process ``OPENMC_CROSS_SECTIONS`` environment variable (which the
+    spawned ``openmc`` subprocess reads directly when no explicit path is set).
+
+    Returns a :class:`~processforge.types.CrossSectionsStatus` describing the
+    resolved path, its status (``set`` / ``unset`` / ``not_found``), and where
+    it came from.  Never raises — a missing file is reported as
+    ``status="not_found"`` so the caller can fail with a clear attribution.
+    """
+    if solver_cross_sections:
+        raw, source = solver_cross_sections, "solver_config"
+    elif provider_cross_sections:
+        raw, source = provider_cross_sections, "provider_config"
+    else:
+        raw_env = os.environ.get("OPENMC_CROSS_SECTIONS")
+        if raw_env:
+            raw, source = raw_env, "env"
+        else:
+            return CrossSectionsStatus(
+                resolved_path=None, status="unset", source="none"
+            )
+
+    resolved = _resolve_omc_path(raw)
+    if resolved and pathlib.Path(resolved).is_file():
+        return CrossSectionsStatus(
+            resolved_path=resolved, status="set", source=source
+        )
+    return CrossSectionsStatus(
+        resolved_path=resolved, status="not_found", source=source
+    )
 
 
 # Backward-compat alias (kept briefly during migration; ``OpenMCSetting`` is the
@@ -75,6 +114,8 @@ class OpenMCProvider(BaseSimulationProvider):
         super().__init__()
         self._provider_output_dir: str = "outputs/openmc"
         self._cross_sections: Optional[str] = None
+        # Provider-level cross-section status (refined per run in run_simulation).
+        self._cross_sections_meta: Optional[CrossSectionsStatus] = None
 
     def initialize(
         self,
@@ -117,6 +158,12 @@ class OpenMCProvider(BaseSimulationProvider):
         resolved_xs = _resolve_omc_path(self._cross_sections)
         if resolved_xs:
             self._check_cross_sections_path(resolved_xs)
+
+        # Record provider-level cross-section provenance up front; each run
+        # refines it with the unit-level override (if any).
+        self._cross_sections_meta = _resolve_cross_sections(
+            None, self._cross_sections
+        )
 
         self._materials = dict(flowsheet_config.materials.items())
 
@@ -386,9 +433,26 @@ class OpenMCProvider(BaseSimulationProvider):
 
         run_dir = self._resolve_run_dir()
 
+        # Resolve and classify the effective cross-section library (unit
+        # override > provider config > OPENMC_CROSS_SECTIONS env).  The status
+        # is recorded on every EngineOutput so the run metadata can attribute
+        # success/failure to the cross-section library configuration.
+        xs_status = _resolve_cross_sections(
+            solver_cfg.cross_sections, self._cross_sections
+        )
+        self._cross_sections_meta = xs_status
         xs_path = _resolve_omc_path(solver_cfg.cross_sections or self._cross_sections)
         if xs_path:
-            self._check_cross_sections_path(xs_path)
+            try:
+                self._check_cross_sections_path(xs_path)
+            except RuntimeError as exc:
+                logger.error(
+                    f"OpenMCProvider: '{sim_type}' cross-section check failed: {exc}"
+                )
+                err = classify_run_error("openmc", exc)
+                failed = make_failed_output("openmc", sim_type, run_dir, err)
+                failed.diagnostics["cross_sections"] = xs_status.model_dump()
+                return failed
 
         # Runs spawn a fresh `openmc` subprocess that reads OPENMC_CROSS_SECTIONS
         # from the environment. That env var is process-global, so the whole
@@ -411,7 +475,9 @@ class OpenMCProvider(BaseSimulationProvider):
                     f"OpenMCProvider: '{sim_type}' failed in '{run_dir}': {exc}"
                 )
                 err = classify_run_error("openmc", exc)
-                return make_failed_output("openmc", sim_type, run_dir, err)
+                failed = make_failed_output("openmc", sim_type, run_dir, err)
+                failed.diagnostics["cross_sections"] = xs_status.model_dump()
+                return failed
             finally:
                 if xs_path:
                     if original_xs is None:
@@ -422,6 +488,8 @@ class OpenMCProvider(BaseSimulationProvider):
         fields, artifacts, diagnostics = extract_results(
             openmc, solver_cfg, resolved_tally_cfgs, statepoint_path, run_dir
         )
+        # Record cross-section provenance on the run diagnostics.
+        diagnostics["cross_sections"] = xs_status.model_dump()
 
         if statepoint_path is None:
             logger.warning(

@@ -89,6 +89,7 @@ def build_run_metadata(
     solver_max_iter: int,
     backend: str,
     engine_versions: dict | None = None,
+    cross_sections: dict | None = None,
 ) -> dict:
     """Build run metadata for checkpoint storage.
 
@@ -96,6 +97,11 @@ def build_run_metadata(
     provider/unit; it lets :meth:`ProcessStateArchive.validate_metadata`
     surface engine drift between runs (a container/package upgrade invalidates
     a warm start just like a changed flowsheet does).
+
+    ``cross_sections`` records per-unit cross-section library provenance for
+    engines that resolve one (OpenMC).  Values may be
+    :class:`~processforge.types.CrossSectionsStatus` instances or their dumped
+    dicts; they are normalised to JSON-serialisable dicts here.
     """
     config_bytes = json.dumps(config, sort_keys=True).encode("utf-8")
     flowsheet_hash = hashlib.sha256(config_bytes).hexdigest()[:16]
@@ -110,6 +116,17 @@ def build_run_metadata(
     }
     if engine_versions:
         metadata["engine_versions"] = engine_versions
+    if cross_sections:
+        from ..types import CrossSectionsStatus
+
+        normalised: dict = {}
+        for name, meta in cross_sections.items():
+            if isinstance(meta, CrossSectionsStatus):
+                normalised[name] = meta.model_dump()
+            elif isinstance(meta, dict):
+                normalised[name] = meta
+        if normalised:
+            metadata["cross_sections"] = normalised
     return metadata
 
 

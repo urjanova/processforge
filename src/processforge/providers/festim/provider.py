@@ -236,13 +236,34 @@ class FestimProvider(BaseSimulationProvider):
         fields, artifacts, diagnostics = extract_results(
             problem_kwargs["exports"], run_dir
         )
+
+        # Record FESTIM-specific runtime provenance for run metadata.  FESTIM
+        # has no OPENMC_CROSS_SECTIONS concept; instead we capture the nuclear
+        # data version (when the backend exposes one) and the effective
+        # multiplication factor for eigenvalue-type problems.  Both are
+        # best-effort and must never fail a completed run.
+        festim_diag: dict = {}
+        try:
+            nd_version = getattr(problem, "nuclear_data_version", None)
+            if nd_version is not None:
+                festim_diag["nuclear_data_version"] = str(nd_version)
+            keff = getattr(problem, "keff", None)
+            if keff is not None:
+                festim_diag["keff"] = float(keff)
+        except Exception as exc:  # noqa: BLE001 — provenance is best-effort
+            logger.debug(f"FestimProvider: could not record run provenance: {exc}")
+
+        merged_diagnostics = dict(diagnostics)
+        if festim_diag:
+            merged_diagnostics["festim"] = festim_diag
+
         return EngineOutput(
             status="completed",
             engine="festim",
             sim_type=sim_type,
             fields=fields,
             artifacts=artifacts,
-            diagnostics=diagnostics,
+            diagnostics=merged_diagnostics,
             provenance=OutputProvenance(),
             run_dir=str(run_dir),
         )
