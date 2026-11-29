@@ -621,7 +621,7 @@ class CrossSectionsStatus(BaseModel):
     provider-level default or the process environment.
     """
 
-    env_var: str = "OPENMC_CROSS_SECTIONS"
+    env_var: Literal["OPENMC_CROSS_SECTIONS"] = "OPENMC_CROSS_SECTIONS"
     resolved_path: Optional[str] = None
     status: Literal["set", "unset", "not_found"]
     source: Literal["solver_config", "provider_config", "env", "none"] = "none"
