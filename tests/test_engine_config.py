@@ -32,7 +32,7 @@ from processforge.providers import registry
 from processforge.providers.container_client import ContainerProviderClient
 from processforge.providers.manager import build_provider_map
 from processforge.providers.engine_version import version_matches
-from processforge.result import save_results_zarr
+from processforge.result import save_results_zarr, summarize_zarr_store
 from processforge.state import StateManager
 from processforge.types import FlowsheetConfig, RunInfo, UnitConfig
 
@@ -643,6 +643,30 @@ def test_run_info_is_persisted_in_zarr(tmp_path):
     assert json.loads(attrs["applied_overrides"]) == [
         {"scope": "provider", "owner": "openmc"}
     ]
+
+
+def test_run_info_zarr_records_empty_provenance(tmp_path):
+    """Empty provenance payloads are persisted, not silently omitted.
+
+    A run without applied overrides must still expose ``applied_overrides: []``
+    (and empty ``engine_versions``) in both the stored attributes and the
+    rehydrated schema, so consumers can distinguish "no overrides" from
+    "provenance not recorded".
+    """
+    info = build_run_info({"simulation": {"mode": "steady"}})
+
+    path = tmp_path / "results.zarr"
+    save_results_zarr({"feed": {"T": 300.0}}, str(path), info)
+
+    root = zarr.open_group(store=zarr.storage.LocalStore(str(path)), mode="r")
+    attrs = root["run_info"].attrs
+    assert json.loads(attrs["engine_versions"]) == {}
+    assert json.loads(attrs["applied_overrides"]) == []
+
+    prov = summarize_zarr_store(str(path))["schema"]["provenance"]
+    assert prov["engine_versions"] == {}
+    assert prov["applied_overrides"] == []
+    assert "effective_config" in prov
 
 
 def test_build_run_metadata_records_engine_versions():

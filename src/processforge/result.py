@@ -135,11 +135,19 @@ def _store_run_info(root, run_info: RunInfo | dict) -> None:
         pkg_group.attrs.update({k: str(v) for k, v in pkg_versions.items()})
 
     # Nested provenance payloads are stored as JSON strings so the Zarr store
-    # stays readable by any client (no custom codecs required).
-    for key in ("engine_versions", "effective_config", "applied_overrides"):
+    # stays readable by any client (no custom codecs required).  Empty
+    # containers are still written so the ``run_info`` schema is identical
+    # across runs — absence then unambiguously means "not recorded", while an
+    # empty value means "recorded, and empty" (e.g. no overrides applied).
+    _EMPTY_PROVENANCE_DEFAULTS = {
+        "engine_versions": {},
+        "effective_config": {},
+        "applied_overrides": [],
+    }
+    for key, default in _EMPTY_PROVENANCE_DEFAULTS.items():
         payload = run_info_dict.get(key)
-        if not payload:
-            continue
+        if payload is None:
+            payload = default
         ri_group.attrs[key] = json.dumps(payload, default=str, sort_keys=True)
 
     x0 = run_info_dict.get("x0")
@@ -214,9 +222,18 @@ def _build_schema(root) -> ResultSchema:
                     schema.processforge_version = ri.attrs[key]
         if "pkg_versions" in ri:
             prov["pkg_versions"] = dict(ri["pkg_versions"].attrs)
-        for key in ("engine_versions", "effective_config", "applied_overrides"):
+        # Always rehydrate the provenance payloads, defaulting to the empty
+        # container when the attribute is missing or empty.  This keeps the
+        # schema stable and backward-compatible with stores written before
+        # these keys were always persisted.
+        for key, default in (
+            ("engine_versions", {}),
+            ("effective_config", {}),
+            ("applied_overrides", []),
+        ):
             raw = ri.attrs.get(key)
             if not raw:
+                prov[key] = default
                 continue
             try:
                 prov[key] = json.loads(raw)
