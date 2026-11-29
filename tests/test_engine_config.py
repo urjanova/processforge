@@ -31,6 +31,7 @@ from processforge.provenance import build_run_info
 from processforge.providers import registry
 from processforge.providers.container_client import ContainerProviderClient
 from processforge.providers.manager import build_provider_map
+from processforge.providers.engine_version import version_matches
 from processforge.result import save_results_zarr
 from processforge.state import StateManager
 from processforge.types import FlowsheetConfig, RunInfo, UnitConfig
@@ -411,6 +412,22 @@ def test_prepare_satisfied_pin_is_recorded_and_retained(local_openmc):
 def test_prepare_rejects_unsatisfied_pin(local_openmc):
     with pytest.raises(EngineConfigError, match="version pin '0.16.0' is not satisfied"):
         prepare_engine_config(_config(engine_version="0.16.0"))
+
+
+@pytest.mark.parametrize(
+    ("resolved", "spec", "matches"),
+    [
+        ("git-tag", "git-tag", True),
+        ("git-tag", "==git-tag", True),
+        ("git-tag", "===git-tag", True),
+        ("git-tag", "!=other-tag", True),
+        ("git-tag", "!=git-tag", False),
+        ("git-tag", ">=1.0", False),
+        ("git-tag", "!=1.0,!=2.0", False),
+    ],
+)
+def test_non_pep440_fallback_only_accepts_string_pins(resolved, spec, matches):
+    assert version_matches(resolved, spec) is matches
 
 
 def test_prepare_rejects_unit_pin_against_unit_provider(local_openmc):

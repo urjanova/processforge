@@ -123,9 +123,19 @@ def version_matches(resolved: Optional[str], spec: str) -> bool:
     except InvalidVersion:
         logger.warning(
             f"Resolved engine version '{resolved}' is not PEP 440 — "
-            f"falling back to string comparison for spec '{spec}'."
+            f"falling back to limited string comparison for spec '{spec}'."
         )
-        return resolved == candidate.lstrip("=<>~!")
+        # Without a PEP 440 version we can only safely handle equality/inequality pins.
+        if "," in candidate:
+            return False
+        if _looks_like_bare_version(candidate):
+            return resolved == candidate
+        if candidate.startswith(("==", "===")):
+            op = "===" if candidate.startswith("===") else "=="
+            return resolved == candidate[len(op) :].strip()
+        if candidate.startswith("!="):
+            return resolved != candidate[len("!=") :].strip()
+        return False
 
     if _looks_like_bare_version(candidate):
         try:
