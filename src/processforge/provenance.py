@@ -60,6 +60,7 @@ def build_run_info(
     engine_versions: dict | None = None,
     effective_config: dict | None = None,
     applied_overrides: list | None = None,
+    cross_sections: dict | None = None,
 ) -> RunInfo:
     """Build a run_info metadata dict for provenance tracking.
 
@@ -76,17 +77,32 @@ def build_run_info(
                    overrides).  Defaults to *config* when omitted.
         applied_overrides: Audit trail of the override entries that were
                    applied during preparation.
+        cross_sections: Per-unit cross-section status records for engines that
+                   resolve a cross-section library (OpenMC).  Keys are unit
+                   names; values are :class:`~processforge.types.CrossSectionsStatus`
+                   instances (or their ``model_dump()`` dicts).  Empty for runs
+                   that use no such engine.
 
     Returns:
         A :class:`RunInfo` instance suitable for passing to
         ``save_results_zarr`` as *run_info*.
     """
     from . import __version__ as _pf_version
+    from .types import CrossSectionsStatus
 
     sim_cfg = config.get("simulation", {})
     x0_list = None
     if x0 is not None:
         x0_list = np.asarray(x0, dtype=float).tolist()
+
+    # Accept both CrossSectionsStatus instances and already-dumped dicts so
+    # callers can pass either the typed model or raw provider diagnostics.
+    cross_sections_typed: dict = {}
+    for name, meta in (cross_sections or {}).items():
+        if isinstance(meta, CrossSectionsStatus):
+            cross_sections_typed[name] = meta
+        elif isinstance(meta, dict):
+            cross_sections_typed[name] = CrossSectionsStatus.model_validate(meta)
 
     return RunInfo(
         git_hash=_git_hash(),
@@ -102,6 +118,7 @@ def build_run_info(
         engine_versions=dict(engine_versions or {}),
         effective_config=dict(effective_config or config),
         applied_overrides=list(applied_overrides or []),
+        cross_sections=cross_sections_typed,
     )
 
 

@@ -14,9 +14,11 @@ from __future__ import annotations
 import json
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import zarr
+from pydantic import ValidationError
 
 from processforge import engine_config as ec
 from processforge._schema import load_flowsheet_schema
@@ -34,7 +36,12 @@ from processforge.providers.manager import build_provider_map
 from processforge.providers.engine_version import version_matches
 from processforge.result import save_results_zarr, summarize_zarr_store
 from processforge.state import StateManager
-from processforge.types import FlowsheetConfig, RunInfo, UnitConfig
+from processforge.types import (
+    CrossSectionsStatus,
+    FlowsheetConfig,
+    RunInfo,
+    UnitConfig,
+)
 
 from jsonschema import validate as jsonschema_validate
 
@@ -627,6 +634,13 @@ def test_run_info_is_persisted_in_zarr(tmp_path):
         engine_versions=engine_versions,
         effective_config=effective,
         applied_overrides=[{"scope": "provider", "owner": "openmc"}],
+        cross_sections={
+            "openmc_solver": {
+                "resolved_path": "/data/cross_sections.xml",
+                "status": "set",
+                "source": "provider_config",
+            }
+        },
     )
 
     path = tmp_path / "results.zarr"
@@ -643,6 +657,14 @@ def test_run_info_is_persisted_in_zarr(tmp_path):
     assert json.loads(attrs["applied_overrides"]) == [
         {"scope": "provider", "owner": "openmc"}
     ]
+    assert json.loads(attrs["cross_sections"]) == {
+        "openmc_solver": {
+            "env_var": "OPENMC_CROSS_SECTIONS",
+            "resolved_path": "/data/cross_sections.xml",
+            "status": "set",
+            "source": "provider_config",
+        }
+    }
 
 
 def test_run_info_zarr_records_empty_provenance(tmp_path):
@@ -662,10 +684,12 @@ def test_run_info_zarr_records_empty_provenance(tmp_path):
     attrs = root["run_info"].attrs
     assert json.loads(attrs["engine_versions"]) == {}
     assert json.loads(attrs["applied_overrides"]) == []
+    assert json.loads(attrs["cross_sections"]) == {}
 
     prov = summarize_zarr_store(str(path))["schema"]["provenance"]
     assert prov["engine_versions"] == {}
     assert prov["applied_overrides"] == []
+    assert prov["cross_sections"] == {}
     assert "effective_config" in prov
 
 
@@ -724,6 +748,114 @@ def test_state_reports_engine_version_drift():
     assert mismatches[0].startswith("engine_versions:")
 
 
+def test_state_reports_cross_section_drift():
+    manager = StateManager("/tmp/_test_cross_sections.pfstate")
+    saved = {
+        "metadata": {
+            "cross_sections": {
+                "openmc_solver": {
+                    "env_var": "OPENMC_CROSS_SECTIONS",
+                    "resolved_path": "/data/old/cross_sections.xml",
+                    "status": "set",
+                    "source": "env",
+                }
+            }
+        }
+    }
+    current = {
+        "cross_sections": {
+            "openmc_solver": {
+                "env_var": "OPENMC_CROSS_SECTIONS",
+                "resolved_path": "/data/new/cross_sections.xml",
+                "status": "set",
+                "source": "env",
+            }
+        }
+    }
+
+    mismatches = manager.validate_metadata(current, saved)
+    assert len(mismatches) == 1
+    assert mismatches[0].startswith("cross_sections:")
+
+
+def test_state_reports_asymmetric_cross_sections():
+    """A checkpoint without cross-section provenance is not provably compatible."""
+    manager = StateManager("/tmp/_test_cross_sections_asym.pfstate")
+    current = {
+        "cross_sections": {
+            "openmc_solver": {
+                "env_var": "OPENMC_CROSS_SECTIONS",
+                "resolved_path": "/data/cross_sections.xml",
+                "status": "set",
+                "source": "env",
+            }
+        }
+    }
+
+    mismatches = manager.validate_metadata(current, {"metadata": {}})
+    assert len(mismatches) == 1
+    assert mismatches[0].startswith("cross_sections:")
+
+
+def test_resolve_cross_sections_meta_from_config(tmp_path):
+    from processforge.runner import _resolve_cross_sections_meta
+
+    xs_file = tmp_path / "cross_sections.xml"
+    xs_file.write_text("<cross_sections/>", encoding="utf-8")
+    config = {
+        "providers": {"openmc": {"type": "openmc"}},
+        "units": {
+            "openmc_solver": {
+                "type": "SolverUnit",
+                "provider": "openmc",
+                "solver_config": {"cross_sections": str(xs_file)},
+            }
+        },
+    }
+
+    meta = _resolve_cross_sections_meta(config)
+    assert meta["openmc_solver"].status == "set"
+    assert meta["openmc_solver"].source == "solver_config"
+    assert meta["openmc_solver"].resolved_path == str(xs_file)
+
+
+def test_resolve_cross_sections_meta_uses_intent_without_probe(tmp_path):
+    """Pre-run resolution must not rely on the host seeing a container file."""
+    from processforge.runner import _resolve_cross_sections_meta
+
+    missing = tmp_path / "only-in-container" / "cross_sections.xml"
+    config = {
+        "providers": {"openmc": {"type": "openmc"}},
+        "units": {
+            "openmc_solver": {
+                "type": "SolverUnit",
+                "provider": "openmc",
+                "solver_config": {"cross_sections": str(missing)},
+            }
+        },
+    }
+
+    meta = _resolve_cross_sections_meta(config)
+    assert meta["openmc_solver"].status == "set"
+    assert meta["openmc_solver"].resolved_path == str(missing)
+
+
+def test_resolve_cross_sections_meta_ignores_non_openmc_units():
+    from processforge.runner import _resolve_cross_sections_meta
+
+    config = {
+        "providers": {"festim": {"type": "festim"}},
+        "units": {
+            "tds_solver": {
+                "type": "SolverUnit",
+                "provider": "festim",
+                "solver_config": {},
+            }
+        },
+    }
+    assert _resolve_cross_sections_meta(config) == {}
+
+
 # ---------------------------------------------------------------------------
 # Repository sample
 # ---------------------------------------------------------------------------
@@ -767,3 +899,279 @@ def test_repository_override_sample_applies(monkeypatch):
 
     # Preparation never mutates the shipped sample.
     assert "overrides" in config["providers"]["idaes"]
+
+
+# ---------------------------------------------------------------------------
+# Cross-section status model + run metadata
+# ---------------------------------------------------------------------------
+
+
+def test_cross_sections_status_model_validates_literals():
+    status = CrossSectionsStatus(
+        resolved_path="/data/cross_sections.xml",
+        status="set",
+        source="solver_config",
+    )
+    assert status.env_var == "OPENMC_CROSS_SECTIONS"
+    assert status.resolved_path == "/data/cross_sections.xml"
+
+    with pytest.raises(ValidationError):
+        CrossSectionsStatus(status="bogus")
+    with pytest.raises(ValidationError):
+        CrossSectionsStatus(status="set", source="bogus")
+    with pytest.raises(ValidationError):
+        CrossSectionsStatus(env_var="SOME_OTHER_VAR")
+
+
+def test_build_run_info_records_cross_sections():
+    cross_sections = {
+        "openmc_solver": {
+            "resolved_path": "/data/cross_sections.xml",
+            "status": "set",
+            "source": "provider_config",
+        }
+    }
+    info = build_run_info(
+        {"simulation": {"mode": "steady"}}, cross_sections=cross_sections
+    )
+    assert isinstance(info, RunInfo)
+    assert info.cross_sections["openmc_solver"].status == "set"
+    assert info.cross_sections["openmc_solver"].resolved_path == "/data/cross_sections.xml"
+    assert info.cross_sections["openmc_solver"].source == "provider_config"
+
+
+def test_build_run_metadata_records_cross_sections():
+    cross_sections = {
+        "openmc_solver": CrossSectionsStatus(
+            resolved_path="/data/cross_sections.xml",
+            status="set",
+            source="provider_config",
+        )
+    }
+    metadata = build_run_metadata(
+        {"simulation": {"mode": "steady"}},
+        1e-6,
+        50,
+        "scipy",
+        cross_sections=cross_sections,
+    )
+    assert metadata["cross_sections"]["openmc_solver"]["status"] == "set"
+    assert (
+        metadata["cross_sections"]["openmc_solver"]["resolved_path"]
+        == "/data/cross_sections.xml"
+    )
+
+
+def test_build_run_metadata_omits_empty_cross_sections():
+    metadata = build_run_metadata(
+        {"simulation": {"mode": "steady"}}, 1e-6, 50, "scipy"
+    )
+    assert "cross_sections" not in metadata
+
+
+def test_collect_cross_sections_from_engine_outputs():
+    from processforge.runner import _collect_cross_sections
+    from processforge.types import EngineOutput
+
+    out = EngineOutput(
+        engine="openmc",
+        sim_type="eigenvalue_reactor",
+        diagnostics={
+            "cross_sections": {
+                "resolved_path": "/data/cross_sections.xml",
+                "status": "set",
+                "source": "solver_config",
+            }
+        },
+    )
+    fs = SimpleNamespace(engine_outputs={"openmc_solver": out})
+    collected = _collect_cross_sections(fs)
+
+    assert collected["openmc_solver"].status == "set"
+    assert collected["openmc_solver"].source == "solver_config"
+
+
+def test_collect_cross_sections_ignores_non_openmc_outputs():
+    from processforge.runner import _collect_cross_sections
+    from processforge.types import EngineOutput
+
+    out = EngineOutput(
+        engine="festim",
+        sim_type="hydrogen_transport_tds",
+        diagnostics={"festim": {"nuclear_data_version": "1.0"}},
+    )
+    fs = SimpleNamespace(engine_outputs={"tds_solver": out})
+    assert _collect_cross_sections(fs) == {}
+
+
+# ---------------------------------------------------------------------------
+# MSRE reference case: separated intent + pin + inline override
+# ---------------------------------------------------------------------------
+
+
+def _load_repo_flowsheet(*parts: str) -> dict:
+    path = Path(__file__).resolve().parents[1].joinpath(*parts)
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_msre_flowsheet_passes_static_override_validation():
+    config = _load_repo_flowsheet(
+        "flowsheets", "openmc", "msre_eigenvalue.json"
+    )
+    _assert_schema_valid(config)
+    assert validate_engine_overrides(config) == []
+
+
+def test_msre_flowsheet_prepares_with_pin_and_override(local_openmc):
+    config = _load_repo_flowsheet(
+        "flowsheets", "openmc", "msre_eigenvalue.json"
+    )
+
+    effective, shared = prepare_engine_config(config)
+
+    # Core intent is preserved in materials + geometry_config.
+    assert effective["units"]["openmc_solver"]["geometry_config"]["core_material"] == "salt"
+    assert effective["materials"]["salt"]["id"] == 3
+
+    # The provider pin is resolved and recorded.
+    assert shared.engine_versions["providers"]["openmc"] == {
+        "engine": "openmc",
+        "pinned_version": "0.15.3",
+        "resolved_version": RESOLVED_OPENMC,
+    }
+
+    # The version-scoped openmc_overrides entry patched solver_config.
+    assert effective["units"]["openmc_solver"]["solver_config"]["batches"] == 30
+    assert "openmc_overrides" not in effective["units"]["openmc_solver"]
+    assert shared.applied_overrides[0]["source"] == "openmc_overrides"
+    assert shared.applied_overrides[0]["versions"] == [">=0.15,<0.16"]
+
+    # Cross-section path (intent) survives in the effective provider config.
+    assert (
+        effective["providers"]["openmc"]["cross_sections"]
+        == "${OPENMC_DATA_ROOT}/cross_sections/cross_sections.xml"
+    )
+
+
+def test_msre_flowsheet_rejects_unsatisfied_pin(monkeypatch):
+    """A container version that does not satisfy the flowsheet pin fails fast."""
+    monkeypatch.setattr(registry, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(
+        ec, "resolve_engine_version", lambda engine: "0.14.0"
+    )
+    config = _load_repo_flowsheet(
+        "flowsheets", "openmc", "msre_eigenvalue.json"
+    )
+    with pytest.raises(EngineConfigError, match="version pin '0.15.3' is not satisfied"):
+        prepare_engine_config(config)
+
+
+# ---------------------------------------------------------------------------
+# FESTIM override validation + version pinning parity
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def local_festim(monkeypatch):
+    """Make FESTIM behave like a locally-installed engine with a known version."""
+    monkeypatch.setattr(registry, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(
+        ec,
+        "resolve_engine_version",
+        lambda engine: "2.0.0" if engine == "festim" else None,
+    )
+
+
+def _festim_config(**provider_extra) -> dict:
+    base = _load_repo_flowsheet(
+        "flowsheets", "festim", "tds_tungsten.json"
+    )
+    solver_cfg = json.loads(
+        json.dumps(base["units"]["tds_solver"]["solver_config"])
+    )
+    return {
+        "metadata": {"name": "festim-engine-config-test", "version": "1.0"},
+        "providers": {
+            "festim": {
+                "type": "festim",
+                "url": "http://worker:9002",
+                **provider_extra,
+            }
+        },
+        "streams": {},
+        "units": {
+            "tds_solver": {
+                "type": "SolverUnit",
+                "provider": "festim",
+                "sim_type": "hydrogen_transport_tds",
+                "solver_config": solver_cfg,
+            }
+        },
+        "simulation": {"mode": "steady"},
+    }
+
+
+def test_festim_static_validation_unknown_provider_key():
+    errors = validate_engine_overrides(_festim_config(overrides={"nope": 1}))
+    assert any("unknown provider-scope override key 'nope'" in e for e in errors)
+
+
+def test_festim_static_validation_unknown_unit_key():
+    config = _festim_config()
+    config["units"]["tds_solver"]["overrides"] = {"nope": 1}
+    errors = validate_engine_overrides(config)
+    assert any("unknown unit-scope override key 'nope'" in e for e in errors)
+
+
+def test_festim_static_validation_mismatched_engine_alias():
+    errors = validate_engine_overrides(
+        _festim_config(openmc_overrides={"output_dir": "x"})
+    )
+    assert any("incompatible override target" in e for e in errors)
+
+
+def test_festim_prepare_applies_unit_scope_override(local_festim):
+    config = _festim_config()
+    config["units"]["tds_solver"]["festim_overrides"] = {"atol": 1e-8}
+    effective, shared = prepare_engine_config(config)
+
+    assert effective["units"]["tds_solver"]["solver_config"]["atol"] == 1e-8
+    assert "festim_overrides" not in effective["units"]["tds_solver"]
+    assert shared.applied_overrides[0]["source"] == "festim_overrides"
+
+
+def test_festim_prepare_applies_version_scoped_entry(local_festim):
+    config = _festim_config()
+    config["units"]["tds_solver"]["festim_overrides"] = [
+        {"values": {"atol": 1e-9}, "versions": [">=2.0"]}
+    ]
+    effective, _ = prepare_engine_config(config)
+    assert effective["units"]["tds_solver"]["solver_config"]["atol"] == 1e-9
+
+
+def test_festim_prepare_skips_unmatched_version_scoped_entry(local_festim):
+    config = _festim_config()
+    config["units"]["tds_solver"]["festim_overrides"] = [
+        {"values": {"atol": 1e-9}, "versions": [">=3.0"]}
+    ]
+    effective, shared = prepare_engine_config(config)
+    assert effective["units"]["tds_solver"]["solver_config"]["atol"] == 1e-10
+    assert shared.applied_overrides == []
+
+
+def test_festim_prepare_satisfied_pin_is_recorded(local_festim):
+    config = _festim_config(engine_version="2.0")
+    effective, shared = prepare_engine_config(config)
+
+    assert effective["providers"]["festim"]["engine_version"] == "2.0"
+    assert shared.engine_versions["providers"]["festim"] == {
+        "engine": "festim",
+        "pinned_version": "2.0",
+        "resolved_version": "2.0.0",
+    }
+
+
+def test_festim_prepare_rejects_unsatisfied_pin(local_festim):
+    with pytest.raises(EngineConfigError, match="version pin '3.0' is not satisfied"):
+        prepare_engine_config(_festim_config(engine_version="3.0"))

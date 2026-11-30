@@ -5,6 +5,7 @@ The provider only imports ``openmc`` lazily (inside ``initialize`` /
 exercise the full build → run → extract pipeline without the real package.
 """
 
+import json
 import os
 import pathlib
 import sys
@@ -676,3 +677,178 @@ def test_run_reactor_core_builds_and_runs(tmp_path, fake_openmc):
     assert result.status == "completed"
     assert result.field_value("k_eff") == pytest.approx(1.01)
     assert _CTRL.calls[-1]["run_mode"] == "eigenvalue"
+
+
+# ---------------------------------------------------------------------------
+# Cross-section provenance in run metadata
+# ---------------------------------------------------------------------------
+
+
+def test_run_records_cross_sections_status_set(tmp_path, fake_openmc):
+    """A configured cross-section file is recorded as ``set`` with its source."""
+    xs_file = tmp_path / "cross_sections.xml"
+    xs_file.write_text("<cross_sections/>")
+    provider = _init_provider(tmp_path, _default_materials())
+    _CTRL.result = str(tmp_path / "openmc_run" / "statepoint.20.h5")
+
+    result = provider.run_simulation(_unit_config(cross_sections=str(xs_file)), {})
+
+    assert result.status == "completed"
+    xs = result.diagnostics["cross_sections"]
+    assert xs["status"] == "set"
+    assert xs["source"] == "solver_config"
+    assert xs["resolved_path"] == str(xs_file)
+    assert xs["env_var"] == "OPENMC_CROSS_SECTIONS"
+
+
+def test_run_records_provider_config_source(tmp_path, fake_openmc):
+    """Provider-level cross_sections are attributed to 'provider_config'."""
+    xs_file = tmp_path / "cross_sections.xml"
+    xs_file.write_text("<cross_sections/>")
+    provider = _init_provider(tmp_path, _default_materials(), cross_sections=str(xs_file))
+    _CTRL.result = str(tmp_path / "openmc_run" / "statepoint.20.h5")
+
+    result = provider.run_simulation(_unit_config(), {})
+
+    assert result.status == "completed"
+    xs = result.diagnostics["cross_sections"]
+    assert xs["status"] == "set"
+    assert xs["source"] == "provider_config"
+    assert xs["resolved_path"] == str(xs_file)
+
+
+def test_run_records_cross_sections_status_unset(tmp_path, fake_openmc, monkeypatch):
+    """No cross-section configuration anywhere is recorded as ``unset``."""
+    monkeypatch.delenv("OPENMC_CROSS_SECTIONS", raising=False)
+    provider = _init_provider(tmp_path, _default_materials())
+    _CTRL.result = str(tmp_path / "openmc_run" / "statepoint.20.h5")
+
+    result = provider.run_simulation(_unit_config(), {})
+
+    assert result.status == "completed"
+    xs = result.diagnostics["cross_sections"]
+    assert xs["status"] == "unset"
+    assert xs["source"] == "none"
+    assert xs["resolved_path"] is None
+
+
+def test_run_missing_cross_sections_returns_failed_with_status(tmp_path, fake_openmc):
+    """A configured-but-missing file fails the run and records ``not_found``."""
+    missing = tmp_path / "nope" / "cross_sections.xml"
+    provider = _init_provider(tmp_path, _default_materials())
+
+    result = provider.run_simulation(
+        _unit_config(cross_sections=str(missing)), {}
+    )
+
+    assert result.status == "failed"
+    xs = result.diagnostics["cross_sections"]
+    assert xs["status"] == "not_found"
+    assert xs["source"] == "solver_config"
+    assert xs["resolved_path"] == str(missing)
+    assert result.diagnostics["error_category"] == "cross_sections"
+
+
+def test_initialize_records_provider_cross_sections_meta(tmp_path, fake_openmc):
+    """initialize() records provider-level cross-section provenance."""
+    xs_file = tmp_path / "cross_sections.xml"
+    xs_file.write_text("<cross_sections/>")
+    provider = _init_provider(tmp_path, _default_materials(), cross_sections=str(xs_file))
+
+    assert provider._cross_sections_meta.status == "set"
+    assert provider._cross_sections_meta.source == "provider_config"
+
+
+# ---------------------------------------------------------------------------
+# End-to-end: MSRE reference flowsheet through run_flowsheet
+# ---------------------------------------------------------------------------
+
+
+def test_run_flowsheet_msre_records_pin_and_cross_sections(
+    tmp_path, monkeypatch, fake_openmc
+):
+    """The MSRE reference case records the full contract in run metadata.
+
+    Runs the shipped ``flowsheets/openmc/msre_eigenvalue.json`` end to end
+    (fake ``openmc`` backend, stubbed version resolution) and asserts the
+    persisted run metadata carries:
+
+    * the flowsheet's ``pinned_version`` and the resolved OpenMC version,
+    * the *effective* merged config (``openmc_overrides`` applied),
+    * the per-unit cross-section path/status.
+    """
+    from processforge import engine_config as ec
+    from processforge.providers import manager as provider_manager
+    from processforge.providers import registry
+    from processforge.runner import run_flowsheet
+
+    # Run the flowsheet through the local (in-process) provider path: the
+    # fake ``openmc`` module stands in for the container runtime and the
+    # version resolution is stubbed to the Dockerfile-pinned 0.15.3.
+    monkeypatch.setattr(registry, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(provider_manager, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(
+        "processforge.runner.is_containerized", lambda _t: False
+    )
+    monkeypatch.setattr(
+        ec,
+        "resolve_engine_version",
+        lambda engine: "0.15.3" if engine == "openmc" else None,
+    )
+
+    # A real cross-section file so the provider resolves status="set".
+    xs_dir = tmp_path / "xsdata" / "cross_sections"
+    xs_dir.mkdir(parents=True)
+    xs_file = xs_dir / "cross_sections.xml"
+    xs_file.write_text("<cross_sections/>")
+    monkeypatch.setenv("OPENMC_DATA_ROOT", str(tmp_path / "xsdata"))
+    monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(tmp_path / "out"))
+
+    flowsheet = (
+        pathlib.Path(__file__).resolve().parents[1]
+        / "flowsheets"
+        / "openmc"
+        / "msre_eigenvalue.json"
+    )
+    with open(flowsheet, "r", encoding="utf-8") as f:
+        config = json.load(f)
+
+    # The runner requires every unit to resolve a thermo provider; inject the
+    # built-in CoolProp (test-only — the shipped flowsheet stays scoped to the
+    # override/version-pin contract).
+    config["providers"]["coolprop"] = {"type": "coolprop"}
+
+    _CTRL.result = str(tmp_path / "out" / "statepoint.20.h5")
+    _CTRL.sp_keff = SimpleNamespace(n=1.01, s=0.003)
+    _CTRL.sp_tallies = {1: _FakeTally(1, "flux")}
+
+    result = run_flowsheet(config, no_plot=True)
+
+    assert result.status == "converged"
+
+    manifest = json.loads(pathlib.Path(result.manifest_path).read_text())
+    prov = manifest["provenance"]
+
+    # Flowsheet pin + resolved container version.
+    assert (
+        prov["engine_versions"]["providers"]["openmc"]["pinned_version"]
+        == "0.15.3"
+    )
+    assert (
+        prov["engine_versions"]["providers"]["openmc"]["resolved_version"]
+        == "0.15.3"
+    )
+
+    # Effective merged config: the openmc_overrides entry patched batches.
+    assert (
+        prov["effective_config"]["units"]["openmc_solver"]["solver_config"]["batches"]
+        == 30
+    )
+    assert "openmc_overrides" not in prov["effective_config"]["units"]["openmc_solver"]
+
+    # Cross-section path/status recorded per unit.
+    xs_meta = prov["cross_sections"]["openmc_solver"]
+    assert xs_meta["status"] == "set"
+    assert xs_meta["source"] == "provider_config"
+    assert xs_meta["resolved_path"] == str(xs_file)
+    assert xs_meta["env_var"] == "OPENMC_CROSS_SECTIONS"

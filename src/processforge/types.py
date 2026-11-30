@@ -9,7 +9,7 @@ Adding a new provider never requires changes to these models.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Union
+from typing import Literal, Optional, Union
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
@@ -602,6 +602,31 @@ class RunManifest(BaseModel):
     provenance: dict = Field(default_factory=dict)
 
 
+class CrossSectionsStatus(BaseModel):
+    """Resolved cross-section library state for one engine run.
+
+    Records where an engine's cross-section data came from and whether it is
+    usable.  Introduced for OpenMC (which reads ``OPENMC_CROSS_SECTIONS`` at
+    runtime); engines without a cross-section concept (FESTIM) simply omit it
+    and contribute nothing to the run-level ``cross_sections`` map.
+
+    ``status`` is one of:
+
+    * ``"set"`` — a cross-section path was resolved and the file exists;
+    * ``"unset"`` — no cross-section path was configured;
+    * ``"not_found"`` — a path was configured but does not exist on disk.
+
+    ``source`` records where the resolved path came from so the audit trail
+    distinguishes a per-unit ``solver_config.cross_sections`` override from a
+    provider-level default or the process environment.
+    """
+
+    env_var: Literal["OPENMC_CROSS_SECTIONS"] = "OPENMC_CROSS_SECTIONS"
+    resolved_path: Optional[str] = None
+    status: Literal["set", "unset", "not_found"]
+    source: Literal["solver_config", "provider_config", "env", "none"] = "none"
+
+
 class RunInfo(BaseModel):
     """Provenance metadata for a simulation run.
 
@@ -617,6 +642,9 @@ class RunInfo(BaseModel):
       with the matching inline overrides applied).
     * ``applied_overrides`` — the audit trail of every override entry that
       was applied.
+    * ``cross_sections`` — per-unit :class:`CrossSectionsStatus` records for
+      engines that resolve a cross-section library (OpenMC).  Empty for runs
+      that use no such engine.
     """
 
     git_hash: str
@@ -632,6 +660,7 @@ class RunInfo(BaseModel):
     engine_versions: dict = Field(default_factory=dict)
     effective_config: dict = Field(default_factory=dict)
     applied_overrides: list = Field(default_factory=list)
+    cross_sections: dict[str, CrossSectionsStatus] = Field(default_factory=dict)
 
     def as_dict(self) -> dict:
         """Dict view for compatibility with older call sites."""
@@ -726,3 +755,7 @@ from processforge.providers.errors import ProviderRunError  # noqa: E402
 # Resolve the forward reference used in ``EngineOutput.error`` now that
 # ``ProviderRunError`` is available in this module's namespace.
 EngineOutput.model_rebuild()
+
+# ``RunInfo.cross_sections`` refers to ``CrossSectionsStatus`` declared above;
+# rebuilding is harmless and keeps the model fully resolved for validation.
+RunInfo.model_rebuild()

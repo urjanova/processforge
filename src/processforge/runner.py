@@ -354,6 +354,7 @@ def _run_info_with_provenance(
     shared: Any,
     x0: Any = None,
     var_names: list[str] | None = None,
+    cross_sections: dict | None = None,
 ):
     """Build :class:`RunInfo` including engine version + effective config."""
     return build_run_info(
@@ -363,7 +364,76 @@ def _run_info_with_provenance(
         engine_versions=getattr(shared, "engine_versions", None),
         effective_config=config,
         applied_overrides=getattr(shared, "applied_overrides", None),
+        cross_sections=cross_sections,
     )
+
+
+def _collect_cross_sections(fs: Any) -> dict:
+    """Collect per-unit cross-section provenance from engine outputs.
+
+    Returns a mapping ``unit_name -> CrossSectionsStatus`` for every engine
+    output that recorded a ``cross_sections`` diagnostic (OpenMC).  Engines
+    without a cross-section concept (FESTIM) contribute nothing, so the map is
+    empty for non-OpenMC runs.  Malformed records are skipped (provenance must
+    never fail a completed run).
+    """
+    from .types import CrossSectionsStatus
+
+    collected: dict = {}
+    for unit_name, out in getattr(fs, "engine_outputs", {}).items():
+        if not isinstance(out, EngineOutput):
+            continue
+        meta = (out.diagnostics or {}).get("cross_sections")
+        if not meta:
+            continue
+        try:
+            collected[unit_name] = CrossSectionsStatus.model_validate(meta)
+        except Exception:  # noqa: BLE001 — best-effort provenance
+            continue
+    return collected
+
+
+def _resolve_cross_sections_meta(config: dict) -> dict:
+    """Resolve per-unit cross-section status from *config* before solving.
+
+    Mirrors the OpenMC provider's runtime resolution so a warm start can compare
+    the library it is about to use against the one recorded in the checkpoint
+    without needing a completed run.  Only OpenMC units contribute — engines
+    without a cross-section concept (FESTIM) have no entry.
+
+    Resolution is intent-only (no local filesystem probe): the configured path
+    may only exist inside a provider container.  Never raises: provenance
+    resolution is best-effort and must not block a run.
+    """
+    from .engine_config import _owner_engine, _unit_provider_name
+    from .providers.openmc.provider import _resolve_cross_sections
+
+    providers = config.get("providers", {}) or {}
+    units = config.get("units", {}) or {}
+    collected: dict = {}
+    for unit_name, unit_block in units.items():
+        if not isinstance(unit_block, dict):
+            continue
+        if _owner_engine("unit", unit_name, unit_block, config) != "openmc":
+            continue
+        solver_cfg = unit_block.get("solver_config") or {}
+        solver_xs = (
+            solver_cfg.get("cross_sections") if isinstance(solver_cfg, dict) else None
+        )
+        provider_name = _unit_provider_name(unit_block, providers, config)
+        provider_block = providers.get(provider_name, {}) if provider_name else {}
+        provider_xs = (
+            provider_block.get("cross_sections")
+            if isinstance(provider_block, dict)
+            else None
+        )
+        try:
+            collected[unit_name] = _resolve_cross_sections(
+                solver_xs, provider_xs, check_exists=False
+            )
+        except Exception:  # noqa: BLE001 — best-effort provenance
+            continue
+    return collected
 
 
 def _artifact_uris_from_manifest(manifest: RunManifest | None) -> list[str]:
@@ -567,7 +637,10 @@ def run_flowsheet(
                 f"Failed to build initial state vector: {exc}"
             ) from exc
 
-        run_info = _run_info_with_provenance(config, shared, x0, var_names)
+        run_info = _run_info_with_provenance(
+            config, shared, x0, var_names,
+            cross_sections=_collect_cross_sections(fs),
+        )
         snap_x, snap_vn, snap_backend, snap_ok = x0, var_names, "dynamic", True
     elif hydraulics_enabled:
         # Hydraulic network mode is not part of the equation-oriented solver;
@@ -593,7 +666,10 @@ def run_flowsheet(
             raise StatePersistenceError(
                 f"Failed to build initial state vector: {exc}"
             ) from exc
-        run_info = _run_info_with_provenance(config, shared, x0, var_names)
+        run_info = _run_info_with_provenance(
+            config, shared, x0, var_names,
+            cross_sections=_collect_cross_sections(fs),
+        )
         snap_x, snap_vn = x0, var_names
         snap_backend = "hydraulic"
         snap_ok = bool(getattr(fs, "converged", True))
@@ -613,7 +689,10 @@ def run_flowsheet(
                     "Steady-state simulation did NOT converge. Results may be unreliable."
                 )
 
-        run_info = _run_info_with_provenance(config, shared, fs.x0, fs.var_names)
+        run_info = _run_info_with_provenance(
+            config, shared, fs.x0, fs.var_names,
+            cross_sections=_collect_cross_sections(fs),
+        )
         snap_x, snap_vn = fs.x_converged, fs.var_names
         snap_backend = getattr(fs, "backend", "scipy")
         snap_ok = bool(getattr(fs, "converged", False))
@@ -630,6 +709,7 @@ def run_flowsheet(
             50,
             snap_backend,
             engine_versions=getattr(shared, "engine_versions", None),
+            cross_sections=_collect_cross_sections(fs),
         )
         snapshot_id = _save_snapshot_safe(
             archive,
@@ -739,12 +819,20 @@ def apply_flowsheet(
         max_iter,
         backend or "scipy",
         engine_versions=getattr(shared, "engine_versions", None),
+        cross_sections=_resolve_cross_sections_meta(config),
     )
     if state is not None and not topology_changed:
         mismatches = archive.validate_metadata(current_metadata, state)
         if mismatches:
             logger.warning(f"Metadata mismatch: {mismatches}")
         drifted = archive.detect_drift(config, state)
+        # Cross-section provenance can come from the process environment rather
+        # than the flowsheet config, so config drift alone misses a changed
+        # library.  Fold the metadata mismatch into drift so a stale warm start
+        # cannot short-circuit with ``up_to_date``.
+        if any(m.startswith("cross_sections:") for m in mismatches):
+            if "cross_sections" not in drifted:
+                drifted.append("cross_sections")
         if not drifted:
             logger.info("No drift detected. System is already at the desired state.")
             return ApplyResult(
@@ -761,7 +849,18 @@ def apply_flowsheet(
             )
         logger.warning("Drift detected:")
         old_config = state.config if hasattr(state, "config") else state.get("config", {})
+        saved_metadata = (
+            state.metadata
+            if hasattr(state, "metadata")
+            else state.get("metadata", {})
+        ) or {}
         for param in drifted:
+            if param == "cross_sections":
+                logger.warning(
+                    f"  cross_sections: {saved_metadata.get('cross_sections')!r} → "
+                    f"{current_metadata.get('cross_sections')!r}"
+                )
+                continue
             old_val = old_config
             new_val = config
             for part in param.split("."):
@@ -782,6 +881,14 @@ def apply_flowsheet(
     results = fs.run()
     elapsed = time.perf_counter() - t0
 
+    # Attach post-run cross-section provenance to the snapshot metadata so a
+    # warm start's drift check sees a changed cross-section library.
+    _xs_status = _collect_cross_sections(fs)
+    if _xs_status:
+        current_metadata["cross_sections"] = {
+            name: meta.model_dump() for name, meta in _xs_status.items()
+        }
+
     logger.info(
         f"Direct solve completed in {elapsed:.2f}s (converged={fs.converged})."
     )
@@ -795,7 +902,10 @@ def apply_flowsheet(
             metadata=current_metadata,
             parent_snapshot_id=state.snapshot_id if state is not None and not topology_changed else None,
         )
-        run_info = _run_info_with_provenance(config, shared, fs.x0, fs.var_names)
+        run_info = _run_info_with_provenance(
+            config, shared, fs.x0, fs.var_names,
+            cross_sections=_collect_cross_sections(fs),
+        )
         persist_run(archive, fs, run_id, results, run_info, config, base_name, snapshot_id)
         logger.info("=== Apply Summary ===")
         logger.info("  Status       : CONVERGED")
@@ -845,16 +955,24 @@ def apply_flowsheet(
                 f"{homotopy_result.stats.get('final_norm', '?'):.3e}, "
                 f"iterations={homotopy_result.stats.get('iterations', '?')}"
             )
+            tmp_xs = _collect_cross_sections(tmp_fs)
+            if tmp_xs:
+                current_metadata["cross_sections"] = {
+                    name: meta.model_dump() for name, meta in tmp_xs.items()
+                }
+            else:
+                current_metadata.pop("cross_sections", None)
             snapshot_id = _save_snapshot_safe(
                 archive,
                 config,
                 homotopy_result.x_solution,
-                fs.var_names,
+                tmp_fs.var_names,
                 metadata=current_metadata,
                 parent_snapshot_id=state.snapshot_id if state is not None and not topology_changed else None,
             )
             run_info = _run_info_with_provenance(
-                config, shared, fs.x0, fs.var_names
+                config, shared, tmp_fs.x0, tmp_fs.var_names,
+                cross_sections=tmp_xs,
             )
             persist_run(archive, tmp_fs, run_id, tmp_fs.results, run_info, config, base_name, snapshot_id)
             logger.info("Homotopy apply succeeded. New snapshot saved.")

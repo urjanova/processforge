@@ -112,6 +112,7 @@ def _store_run_info(root, run_info: RunInfo | dict) -> None:
             engine_versions   – JSON string (provider/unit version provenance)
             effective_config  – JSON string (intent + applied overrides)
             applied_overrides – JSON string (override audit trail)
+            cross_sections    – JSON string (per-unit cross-section status)
     """
     run_info_dict = _normalize_run_info(run_info)
     ri_group = root.create_group("run_info")
@@ -143,6 +144,7 @@ def _store_run_info(root, run_info: RunInfo | dict) -> None:
         "engine_versions": {},
         "effective_config": {},
         "applied_overrides": [],
+        "cross_sections": {},
     }
     for key, default in _EMPTY_PROVENANCE_DEFAULTS.items():
         payload = run_info_dict.get(key)
@@ -230,6 +232,7 @@ def _build_schema(root) -> ResultSchema:
             ("engine_versions", {}),
             ("effective_config", {}),
             ("applied_overrides", []),
+            ("cross_sections", {}),
         ):
             raw = ri.attrs.get(key)
             if not raw:

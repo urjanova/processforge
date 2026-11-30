@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "name": "MSRE Eigenvalue — approximate reactor geometry",
+    "name": "MSRE Eigenvalue \u2014 approximate reactor geometry",
     "description": "Molten Salt Reactor Experiment criticality calculation using an approximate cylindrical reactor-core geometry (salt core, graphite reflector, inconel vessel, helium gap, inor structure). Uses all 5 declared materials. Fission source at reactor centre.",
     "version": "1.4"
   },
@@ -9,7 +9,8 @@
       "type": "openmc",
       "url": "https://processforge-openmc-production.up.railway.app",
       "output_dir": "openmc/msre_run",
-      "cross_sections": "${OPENMC_DATA_ROOT}/cross_sections/cross_sections.xml"
+      "cross_sections": "${OPENMC_DATA_ROOT}/cross_sections/cross_sections.xml",
+      "engine_version": "0.15.3"
     }
   },
   "materials": {
@@ -19,7 +20,11 @@
       "density_units": "g/cm3",
       "temperature": 300.0,
       "elements": [
-        { "element": "C", "percent": 1.0, "percent_type": "ao" }
+        {
+          "element": "C",
+          "percent": 1.0,
+          "percent_type": "ao"
+        }
       ]
     },
     "inor": {
@@ -28,10 +33,26 @@
       "density_units": "g/cm3",
       "temperature": 300.0,
       "elements": [
-        { "element": "Ni", "percent": 0.72, "percent_type": "wo" },
-        { "element": "Mo", "percent": 0.16, "percent_type": "wo" },
-        { "element": "Cr", "percent": 0.07, "percent_type": "wo" },
-        { "element": "Fe", "percent": 0.05, "percent_type": "wo" }
+        {
+          "element": "Ni",
+          "percent": 0.72,
+          "percent_type": "wo"
+        },
+        {
+          "element": "Mo",
+          "percent": 0.16,
+          "percent_type": "wo"
+        },
+        {
+          "element": "Cr",
+          "percent": 0.07,
+          "percent_type": "wo"
+        },
+        {
+          "element": "Fe",
+          "percent": 0.05,
+          "percent_type": "wo"
+        }
       ]
     },
     "salt": {
@@ -41,14 +62,38 @@
       "temperature": 300.0,
       "depletable": true,
       "nuclides": [
-        { "name": "Li7",  "percent": 0.335000, "percent_type": "ao" },
-        { "name": "U235", "percent": 0.000527, "percent_type": "ao" },
-        { "name": "U238", "percent": 0.001053, "percent_type": "ao" }
+        {
+          "name": "Li7",
+          "percent": 0.335,
+          "percent_type": "ao"
+        },
+        {
+          "name": "U235",
+          "percent": 0.000527,
+          "percent_type": "ao"
+        },
+        {
+          "name": "U238",
+          "percent": 0.001053,
+          "percent_type": "ao"
+        }
       ],
       "elements": [
-        { "element": "F",  "percent": 0.534653, "percent_type": "ao" },
-        { "element": "Be", "percent": 0.076667, "percent_type": "ao" },
-        { "element": "Zr", "percent": 0.010000, "percent_type": "ao" }
+        {
+          "element": "F",
+          "percent": 0.534653,
+          "percent_type": "ao"
+        },
+        {
+          "element": "Be",
+          "percent": 0.076667,
+          "percent_type": "ao"
+        },
+        {
+          "element": "Zr",
+          "percent": 0.01,
+          "percent_type": "ao"
+        }
       ]
     },
     "inconel": {
@@ -57,18 +102,34 @@
       "density_units": "g/cm3",
       "temperature": 300.0,
       "elements": [
-        { "element": "Ni", "percent": 0.72, "percent_type": "ao" },
-        { "element": "Cr", "percent": 0.20, "percent_type": "ao" },
-        { "element": "Fe", "percent": 0.08, "percent_type": "ao" }
+        {
+          "element": "Ni",
+          "percent": 0.72,
+          "percent_type": "ao"
+        },
+        {
+          "element": "Cr",
+          "percent": 0.2,
+          "percent_type": "ao"
+        },
+        {
+          "element": "Fe",
+          "percent": 0.08,
+          "percent_type": "ao"
+        }
       ]
     },
     "helium": {
       "id": 5,
-      "density": 1.0e-4,
+      "density": 0.0001,
       "density_units": "g/cm3",
       "temperature": 300.0,
       "nuclides": [
-        { "name": "He4", "percent": 1.0, "percent_type": "ao" }
+        {
+          "name": "He4",
+          "percent": 1.0,
+          "percent_type": "ao"
+        }
       ]
     }
   },
@@ -80,10 +141,22 @@
       "material": 3,
       "sim_type": "eigenvalue_reactor",
       "solver_config": {
-        "batches": 20,
         "inactive": 5,
         "particles": 20000
       },
+      "openmc_overrides": [
+        {
+          "values": {
+            "batches": 30
+          },
+          "versions": [
+            ">=0.15,<0.16"
+          ],
+          "targets": [
+            "unit:openmc_solver"
+          ]
+        }
+      ],
       "geometry_config": {
         "type": "reactor_core",
         "core_radius": 72.5,
@@ -97,7 +170,13 @@
         "vessel_material": "inconel",
         "gap_material": "helium",
         "structure_material": "inor",
-        "source_point": {"xyz": [0.0, 0.0, 0.0]}
+        "source_point": {
+          "xyz": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
       }
     }
   },
