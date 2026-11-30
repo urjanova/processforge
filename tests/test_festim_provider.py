@@ -18,6 +18,7 @@ import importlib
 import json
 import sys
 import types
+import copy
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -876,3 +877,199 @@ class TestFestimRunSimulation:
         provider = FestimProvider()
         with pytest.raises(NotImplementedError):
             provider.get_thermo_properties({})
+
+
+# ---------------------------------------------------------------------------
+# End-to-end: FESTIM TDS parameter sweep with isolated run metadata
+# ---------------------------------------------------------------------------
+
+
+def test_tds_parameter_sweep_isolates_run_metadata(
+    tmp_path, monkeypatch, fake_festim
+):
+    """FESTIM TDS parameter sweep in memory with isolated run metadata.
+
+    Varies intent fields (atol, rtol, max_iterations) alongside inline
+    ``festim_overrides`` values and version gates. Each sweep point runs
+    end-to-end with a distinct output directory.  Asserts per-point
+    correctness and cross-point isolation.
+    """
+    from processforge import engine_config as ec
+    from processforge.providers import manager as provider_manager
+    from processforge.providers import registry
+    from processforge.runner import run_flowsheet
+
+    # Stub FESTIM as a locally-installed engine with a known version.
+    monkeypatch.setattr(registry, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(provider_manager, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(
+        "processforge.runner.is_containerized", lambda _t: False
+    )
+    monkeypatch.setattr(
+        ec,
+        "resolve_engine_version",
+        lambda engine: "2.0.0" if engine == "festim" else None,
+    )
+
+    flowsheet = (
+        Path(__file__).resolve().parents[1]
+        / "flowsheets"
+        / "festim"
+        / "tds_tungsten.json"
+    )
+    with open(flowsheet, "r", encoding="utf-8") as f:
+        base = json.load(f)
+
+    sweep_points = [
+        {
+            "name": "baseline",
+            "setup": lambda unit: None,
+            "expect": {
+                "atol": 1e-10,
+                "rtol": 1e-10,
+                "max_iterations": 30,
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "intent+override",
+            "setup": lambda unit: (
+                unit["solver_config"].__setitem__("atol", 1e-9),
+                unit["solver_config"].__setitem__("max_iterations", 50),
+                unit.__setitem__(
+                    "festim_overrides",
+                    [
+                        {
+                            "values": {"atol": 1e-8},
+                            "versions": [">=2.0"],
+                        }
+                    ],
+                ),
+            )[0]
+            if True
+            else None,
+            "expect": {
+                "atol": 1e-8,
+                "rtol": 1e-10,
+                "max_iterations": 50,
+                "overrides_applied": 1,
+                "override_values": {"atol": 1e-8},
+            },
+        },
+        {
+            "name": "version-gated-skip",
+            "setup": lambda unit: (
+                unit["solver_config"].__setitem__("rtol", 1e-9),
+                unit.__setitem__(
+                    "festim_overrides",
+                    [
+                        {
+                            "values": {"rtol": 1e-8},
+                            "versions": [">=3.0"],
+                        }
+                    ],
+                ),
+            )[0]
+            if True
+            else None,
+            "expect": {
+                "atol": 1e-10,
+                "rtol": 1e-9,
+                "max_iterations": 30,
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "cross-field-override",
+            "setup": lambda unit: (
+                unit["solver_config"].__setitem__("atol", 1e-11),
+                unit.__setitem__(
+                    "festim_overrides",
+                    [
+                        {
+                            "values": {"max_iterations": 100},
+                            "versions": [">=2.0"],
+                        }
+                    ],
+                ),
+            )[0]
+            if True
+            else None,
+            "expect": {
+                "atol": 1e-11,
+                "rtol": 1e-10,
+                "max_iterations": 100,
+                "overrides_applied": 1,
+                "override_values": {"max_iterations": 100},
+            },
+        },
+    ]
+
+    point_results = []
+    for i, point in enumerate(sweep_points):
+        sweep_dir = tmp_path / f"sweep_{i}"
+        monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(sweep_dir))
+
+        config = copy.deepcopy(base)
+        config["providers"]["coolprop"] = {"type": "coolprop"}
+        config["providers"]["festim"]["engine_version"] = "2.0"
+
+        unit = config["units"]["tds_solver"]
+        point["setup"](unit)
+
+        result = run_flowsheet(config, no_plot=True)
+        assert result.status == "converged", (
+            f"sweep point {point['name']} failed to converge"
+        )
+
+        manifest = json.loads(Path(result.manifest_path).read_text())
+        point_results.append((result, manifest))
+
+        prov = manifest["provenance"]
+        eff_unit = prov["effective_config"]["units"]["tds_solver"]
+
+        assert (
+            eff_unit["solver_config"]["atol"] == point["expect"]["atol"]
+        )
+        assert (
+            eff_unit["solver_config"]["rtol"] == point["expect"]["rtol"]
+        )
+        assert (
+            eff_unit["solver_config"]["max_iterations"]
+            == point["expect"]["max_iterations"]
+        )
+        # Override block stripped after merge.
+        assert "festim_overrides" not in eff_unit
+
+        # Pin + resolved version.
+        festim_ver = prov["engine_versions"]["providers"]["festim"]
+        assert festim_ver["pinned_version"] == "2.0"
+        assert festim_ver["resolved_version"] == "2.0.0"
+
+        # Override audit trail.
+        applied = prov["applied_overrides"]
+        assert len(applied) == point["expect"]["overrides_applied"]
+        if point["expect"]["overrides_applied"] > 0:
+            assert applied[0]["source"] == "festim_overrides"
+            assert (
+                applied[0]["values"] == point["expect"]["override_values"]
+            )
+
+    # ------------------------------------------------------------------
+    # Cross-point isolation assertions
+    # ------------------------------------------------------------------
+    run_ids = [r[0].run_id for r in point_results]
+    assert len(set(run_ids)) == len(run_ids), "run_ids leaked across points"
+
+    hashes = [r[0].flowsheet_hash for r in point_results]
+    assert len(set(hashes)) == len(hashes), (
+        "flowsheet_hash leaked across points"
+    )
+
+    # Point 0 still carries its baseline values.
+    p0_eff = point_results[0][1]["provenance"]["effective_config"]["units"][
+        "tds_solver"
+    ]
+    assert p0_eff["solver_config"]["atol"] == 1e-10
+    assert p0_eff["solver_config"]["rtol"] == 1e-10
+    assert p0_eff["solver_config"]["max_iterations"] == 30

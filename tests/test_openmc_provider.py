@@ -10,6 +10,7 @@ import os
 import pathlib
 import sys
 import types
+import copy
 from types import SimpleNamespace
 
 import pandas as pd
@@ -852,3 +853,195 @@ def test_run_flowsheet_msre_records_pin_and_cross_sections(
     assert xs_meta["source"] == "provider_config"
     assert xs_meta["resolved_path"] == str(xs_file)
     assert xs_meta["env_var"] == "OPENMC_CROSS_SECTIONS"
+
+
+# ---------------------------------------------------------------------------
+# End-to-end: MSRE parameter sweep with isolated run metadata
+# ---------------------------------------------------------------------------
+
+
+def test_msre_parameter_sweep_isolates_run_metadata(
+    tmp_path, monkeypatch, fake_openmc
+):
+    """MSRE parameter sweep in memory with isolated run metadata per point.
+
+    Varies intent fields (particles, core_radius, batches) alongside inline
+    ``openmc_overrides`` values and version gates. Each sweep point runs
+    end-to-end with a distinct output directory.  Asserts per-point
+    correctness and cross-point isolation (no run_id / hash / config leak).
+    """
+    from processforge import engine_config as ec
+    from processforge.providers import manager as provider_manager
+    from processforge.providers import registry
+    from processforge.runner import run_flowsheet
+
+    # -- Same backend stubbing as the single-point MSRE test above --
+    monkeypatch.setattr(registry, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(provider_manager, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(
+        "processforge.runner.is_containerized", lambda _t: False
+    )
+    monkeypatch.setattr(
+        ec,
+        "resolve_engine_version",
+        lambda engine: "0.15.3" if engine == "openmc" else None,
+    )
+
+    xs_dir = tmp_path / "xsdata" / "cross_sections"
+    xs_dir.mkdir(parents=True)
+    xs_file = xs_dir / "cross_sections.xml"
+    xs_file.write_text("<cross_sections/>")
+    monkeypatch.setenv("OPENMC_DATA_ROOT", str(tmp_path / "xsdata"))
+
+    flowsheet = (
+        pathlib.Path(__file__).resolve().parents[1]
+        / "flowsheets"
+        / "openmc"
+        / "msre_eigenvalue.json"
+    )
+    with open(flowsheet, "r", encoding="utf-8") as f:
+        base = json.load(f)
+
+    sweep_points = [
+        {
+            "name": "baseline",
+            "setup": lambda unit: None,
+            "expect": {
+                "batches": 30,
+                "particles": 20000,
+                "core_radius": 72.5,
+                "overrides_applied": 1,
+                "override_values": {"batches": 30},
+            },
+        },
+        {
+            "name": "intent+override",
+            "setup": lambda unit: (
+                # intent mutations
+                unit["solver_config"].__setitem__("particles", 40000),
+                unit["geometry_config"].__setitem__("core_radius", 80.0),
+                # override mutation
+                unit["openmc_overrides"][0]["values"].__setitem__("batches", 50),
+            ),
+            "expect": {
+                "batches": 50,
+                "particles": 40000,
+                "core_radius": 80.0,
+                "overrides_applied": 1,
+                "override_values": {"batches": 50},
+            },
+        },
+        {
+            "name": "version-gated-skip",
+            "setup": lambda unit: (
+                unit["solver_config"].__setitem__("batches", 20),
+                unit["openmc_overrides"][0].__setitem__(
+                    "versions", [">=0.20"]
+                ),
+            ),
+            "expect": {
+                "batches": 20,
+                "particles": 20000,
+                "core_radius": 72.5,
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "no-override",
+            "setup": lambda unit: (
+                unit["solver_config"].__setitem__("batches", 25),
+                unit.pop("openmc_overrides", None),
+            ),
+            "expect": {
+                "batches": 25,
+                "particles": 20000,
+                "core_radius": 72.5,
+                "overrides_applied": 0,
+            },
+        },
+    ]
+
+    point_results = []
+    for i, point in enumerate(sweep_points):
+        sweep_dir = tmp_path / f"sweep_{i}"
+        monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(sweep_dir))
+
+        config = copy.deepcopy(base)
+        config["providers"]["coolprop"] = {"type": "coolprop"}
+
+        unit = config["units"]["openmc_solver"]
+        point["setup"](unit)
+
+        # Reset fake OpenMC run control for this point.
+        _CTRL.calls.clear()
+        _CTRL.result = str(sweep_dir / "statepoint.20.h5")
+        _CTRL.raise_msg = None
+        _CTRL.sp_keff = SimpleNamespace(n=1.01, s=0.003)
+        _CTRL.sp_tallies = {1: _FakeTally(1, "flux")}
+
+        result = run_flowsheet(config, no_plot=True)
+        assert result.status == "converged", (
+            f"sweep point {point['name']} failed to converge"
+        )
+
+        manifest = json.loads(
+            pathlib.Path(result.manifest_path).read_text()
+        )
+        point_results.append((result, manifest))
+
+        prov = manifest["provenance"]
+        eff_unit = prov["effective_config"]["units"]["openmc_solver"]
+
+        # solver_config carries the effective merged values.
+        assert (
+            eff_unit["solver_config"]["batches"]
+            == point["expect"]["batches"]
+        )
+        assert (
+            eff_unit["solver_config"]["particles"]
+            == point["expect"]["particles"]
+        )
+        assert (
+            eff_unit["geometry_config"]["core_radius"]
+            == point["expect"]["core_radius"]
+        )
+        # Override block stripped after merge.
+        assert "openmc_overrides" not in eff_unit
+
+        # Pin + resolved version recorded.
+        openmc_ver = prov["engine_versions"]["providers"]["openmc"]
+        assert openmc_ver["pinned_version"] == "0.15.3"
+        assert openmc_ver["resolved_version"] == "0.15.3"
+
+        # Override audit trail.
+        applied = prov["applied_overrides"]
+        assert len(applied) == point["expect"]["overrides_applied"]
+        if point["expect"]["overrides_applied"] > 0:
+            assert applied[0]["source"] == "openmc_overrides"
+            assert applied[0]["values"] == point["expect"]["override_values"]
+
+        # Cross-section provenance.
+        xs_meta = prov["cross_sections"]["openmc_solver"]
+        assert xs_meta["status"] == "set"
+        assert xs_meta["source"] == "provider_config"
+        assert xs_meta["resolved_path"] == str(xs_file)
+        assert xs_meta["env_var"] == "OPENMC_CROSS_SECTIONS"
+
+    # ------------------------------------------------------------------
+    # Cross-point isolation assertions
+    # ------------------------------------------------------------------
+    run_ids = [r[0].run_id for r in point_results]
+    assert len(set(run_ids)) == len(run_ids), "run_ids leaked across points"
+
+    hashes = [r[0].flowsheet_hash for r in point_results]
+    assert len(set(hashes)) == len(hashes), (
+        "flowsheet_hash leaked across points"
+    )
+
+    # Point 0 still carries its baseline values.
+    p0_eff = point_results[0][1]["provenance"]["effective_config"]["units"][
+        "openmc_solver"
+    ]
+    assert p0_eff["solver_config"]["batches"] == 30
+    assert p0_eff["solver_config"]["particles"] == 20000
+    assert p0_eff["geometry_config"]["core_radius"] == 72.5
