@@ -969,9 +969,7 @@ def test_tds_parameter_sweep_isolates_run_metadata(
                         }
                     ],
                 ),
-            )[0]
-            if True
-            else None,
+            ),
             "expect": {
                 "atol": 1e-10,
                 "rtol": 1e-9,
