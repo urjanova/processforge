@@ -101,7 +101,9 @@ def build_run_metadata(
     ``cross_sections`` records per-unit cross-section library provenance for
     engines that resolve one (OpenMC).  Values may be
     :class:`~processforge.types.CrossSectionsStatus` instances or their dumped
-    dicts; they are normalised to JSON-serialisable dicts here.
+    dicts; they are normalised to JSON-serialisable dicts here.  The result is
+    compared by :meth:`ProcessStateArchive.validate_metadata`, so a changed
+    library invalidates a warm start just like a changed engine version.
     """
     config_bytes = json.dumps(config, sort_keys=True).encode("utf-8")
     flowsheet_hash = hashlib.sha256(config_bytes).hexdigest()[:16]

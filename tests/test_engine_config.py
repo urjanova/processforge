@@ -748,6 +748,114 @@ def test_state_reports_engine_version_drift():
     assert mismatches[0].startswith("engine_versions:")
 
 
+def test_state_reports_cross_section_drift():
+    manager = StateManager("/tmp/_test_cross_sections.pfstate")
+    saved = {
+        "metadata": {
+            "cross_sections": {
+                "openmc_solver": {
+                    "env_var": "OPENMC_CROSS_SECTIONS",
+                    "resolved_path": "/data/old/cross_sections.xml",
+                    "status": "set",
+                    "source": "env",
+                }
+            }
+        }
+    }
+    current = {
+        "cross_sections": {
+            "openmc_solver": {
+                "env_var": "OPENMC_CROSS_SECTIONS",
+                "resolved_path": "/data/new/cross_sections.xml",
+                "status": "set",
+                "source": "env",
+            }
+        }
+    }
+
+    mismatches = manager.validate_metadata(current, saved)
+    assert len(mismatches) == 1
+    assert mismatches[0].startswith("cross_sections:")
+
+
+def test_state_reports_asymmetric_cross_sections():
+    """A checkpoint without cross-section provenance is not provably compatible."""
+    manager = StateManager("/tmp/_test_cross_sections_asym.pfstate")
+    current = {
+        "cross_sections": {
+            "openmc_solver": {
+                "env_var": "OPENMC_CROSS_SECTIONS",
+                "resolved_path": "/data/cross_sections.xml",
+                "status": "set",
+                "source": "env",
+            }
+        }
+    }
+
+    mismatches = manager.validate_metadata(current, {"metadata": {}})
+    assert len(mismatches) == 1
+    assert mismatches[0].startswith("cross_sections:")
+
+
+def test_resolve_cross_sections_meta_from_config(tmp_path):
+    from processforge.runner import _resolve_cross_sections_meta
+
+    xs_file = tmp_path / "cross_sections.xml"
+    xs_file.write_text("<cross_sections/>", encoding="utf-8")
+    config = {
+        "providers": {"openmc": {"type": "openmc"}},
+        "units": {
+            "openmc_solver": {
+                "type": "SolverUnit",
+                "provider": "openmc",
+                "solver_config": {"cross_sections": str(xs_file)},
+            }
+        },
+    }
+
+    meta = _resolve_cross_sections_meta(config)
+    assert meta["openmc_solver"].status == "set"
+    assert meta["openmc_solver"].source == "solver_config"
+    assert meta["openmc_solver"].resolved_path == str(xs_file)
+
+
+def test_resolve_cross_sections_meta_uses_intent_without_probe(tmp_path):
+    """Pre-run resolution must not rely on the host seeing a container file."""
+    from processforge.runner import _resolve_cross_sections_meta
+
+    missing = tmp_path / "only-in-container" / "cross_sections.xml"
+    config = {
+        "providers": {"openmc": {"type": "openmc"}},
+        "units": {
+            "openmc_solver": {
+                "type": "SolverUnit",
+                "provider": "openmc",
+                "solver_config": {"cross_sections": str(missing)},
+            }
+        },
+    }
+
+    meta = _resolve_cross_sections_meta(config)
+    assert meta["openmc_solver"].status == "set"
+    assert meta["openmc_solver"].resolved_path == str(missing)
+
+
+def test_resolve_cross_sections_meta_ignores_non_openmc_units():
+    from processforge.runner import _resolve_cross_sections_meta
+
+    config = {
+        "providers": {"festim": {"type": "festim"}},
+        "units": {
+            "tds_solver": {
+                "type": "SolverUnit",
+                "provider": "festim",
+                "solver_config": {},
+            }
+        },
+    }
+    assert _resolve_cross_sections_meta(config) == {}
+
+
 # ---------------------------------------------------------------------------
 # Repository sample
 # ---------------------------------------------------------------------------
@@ -811,6 +919,8 @@ def test_cross_sections_status_model_validates_literals():
         CrossSectionsStatus(status="bogus")
     with pytest.raises(ValidationError):
         CrossSectionsStatus(status="set", source="bogus")
+    with pytest.raises(ValidationError):
+        CrossSectionsStatus(env_var="SOME_OTHER_VAR")
 
 
 def test_build_run_info_records_cross_sections():

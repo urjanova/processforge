@@ -393,6 +393,49 @@ def _collect_cross_sections(fs: Any) -> dict:
     return collected
 
 
+def _resolve_cross_sections_meta(config: dict) -> dict:
+    """Resolve per-unit cross-section status from *config* before solving.
+
+    Mirrors the OpenMC provider's runtime resolution so a warm start can compare
+    the library it is about to use against the one recorded in the checkpoint
+    without needing a completed run.  Only OpenMC units contribute — engines
+    without a cross-section concept (FESTIM) have no entry.
+
+    Resolution is intent-only (no local filesystem probe): the configured path
+    may only exist inside a provider container.  Never raises: provenance
+    resolution is best-effort and must not block a run.
+    """
+    from .engine_config import _owner_engine, _unit_provider_name
+    from .providers.openmc.provider import _resolve_cross_sections
+
+    providers = config.get("providers", {}) or {}
+    units = config.get("units", {}) or {}
+    collected: dict = {}
+    for unit_name, unit_block in units.items():
+        if not isinstance(unit_block, dict):
+            continue
+        if _owner_engine("unit", unit_name, unit_block, config) != "openmc":
+            continue
+        solver_cfg = unit_block.get("solver_config") or {}
+        solver_xs = (
+            solver_cfg.get("cross_sections") if isinstance(solver_cfg, dict) else None
+        )
+        provider_name = _unit_provider_name(unit_block, providers, config)
+        provider_block = providers.get(provider_name, {}) if provider_name else {}
+        provider_xs = (
+            provider_block.get("cross_sections")
+            if isinstance(provider_block, dict)
+            else None
+        )
+        try:
+            collected[unit_name] = _resolve_cross_sections(
+                solver_xs, provider_xs, check_exists=False
+            )
+        except Exception:  # noqa: BLE001 — best-effort provenance
+            continue
+    return collected
+
+
 def _artifact_uris_from_manifest(manifest: RunManifest | None) -> list[str]:
     """Collect S3 URIs already populated on provider artifacts."""
     if manifest is None:
@@ -776,12 +819,20 @@ def apply_flowsheet(
         max_iter,
         backend or "scipy",
         engine_versions=getattr(shared, "engine_versions", None),
+        cross_sections=_resolve_cross_sections_meta(config),
     )
     if state is not None and not topology_changed:
         mismatches = archive.validate_metadata(current_metadata, state)
         if mismatches:
             logger.warning(f"Metadata mismatch: {mismatches}")
         drifted = archive.detect_drift(config, state)
+        # Cross-section provenance can come from the process environment rather
+        # than the flowsheet config, so config drift alone misses a changed
+        # library.  Fold the metadata mismatch into drift so a stale warm start
+        # cannot short-circuit with ``up_to_date``.
+        if any(m.startswith("cross_sections:") for m in mismatches):
+            if "cross_sections" not in drifted:
+                drifted.append("cross_sections")
         if not drifted:
             logger.info("No drift detected. System is already at the desired state.")
             return ApplyResult(
@@ -798,7 +849,18 @@ def apply_flowsheet(
             )
         logger.warning("Drift detected:")
         old_config = state.config if hasattr(state, "config") else state.get("config", {})
+        saved_metadata = (
+            state.metadata
+            if hasattr(state, "metadata")
+            else state.get("metadata", {})
+        ) or {}
         for param in drifted:
+            if param == "cross_sections":
+                logger.warning(
+                    f"  cross_sections: {saved_metadata.get('cross_sections')!r} → "
+                    f"{current_metadata.get('cross_sections')!r}"
+                )
+                continue
             old_val = old_config
             new_val = config
             for part in param.split("."):

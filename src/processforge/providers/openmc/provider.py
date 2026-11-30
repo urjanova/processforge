@@ -32,6 +32,8 @@ def _resolve_omc_path(path: Optional[str]) -> Optional[str]:
 def _resolve_cross_sections(
     solver_cross_sections: Optional[str],
     provider_cross_sections: Optional[str],
+    *,
+    check_exists: bool = True,
 ) -> CrossSectionsStatus:
     """Resolve and classify the effective OpenMC cross-section library.
 
@@ -39,6 +41,11 @@ def _resolve_cross_sections(
     .cross_sections`` override wins, then the provider-level ``cross_sections``,
     then the process ``OPENMC_CROSS_SECTIONS`` environment variable (which the
     spawned ``openmc`` subprocess reads directly when no explicit path is set).
+
+    When ``check_exists`` is false the local filesystem is not probed: a
+    configured path is reported as ``status="set"`` based on intent alone.  This
+    is used for pre-run warm-start comparison, where the file may live inside a
+    provider container and therefore not be visible from this process.
 
     Returns a :class:`~processforge.types.CrossSectionsStatus` describing the
     resolved path, its status (``set`` / ``unset`` / ``not_found``), and where
@@ -59,13 +66,19 @@ def _resolve_cross_sections(
             )
 
     resolved = _resolve_omc_path(raw)
-    if resolved and pathlib.Path(resolved).is_file():
+    if check_exists:
+        if resolved and pathlib.Path(resolved).is_file():
+            return CrossSectionsStatus(
+                resolved_path=resolved, status="set", source=source
+            )
         return CrossSectionsStatus(
-            resolved_path=resolved, status="set", source=source
+            resolved_path=resolved, status="not_found", source=source
         )
-    return CrossSectionsStatus(
-        resolved_path=resolved, status="not_found", source=source
-    )
+    # Intent-only resolution: a configured path means the library is "set";
+    # existence is validated by the provider at run time.
+    if resolved:
+        return CrossSectionsStatus(resolved_path=resolved, status="set", source=source)
+    return CrossSectionsStatus(resolved_path=None, status="not_found", source=source)
 
 
 # Backward-compat alias (kept briefly during migration; ``OpenMCSetting`` is the

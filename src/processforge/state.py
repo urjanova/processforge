@@ -203,6 +203,17 @@ class StateManager:
             if current_val is not None and saved_val is not None and current_val != saved_val:
                 mismatches.append(f"{key}: checkpoint={saved_val}, current={current_val}")
 
+        # Cross-section provenance is part of warm-start compatibility: a changed
+        # library invalidates a warm start exactly like a changed engine version.
+        # Asymmetric presence also counts — a checkpoint that recorded no cross
+        # sections is not provably compatible with one that does.
+        current_xs = current_metadata.get("cross_sections")
+        saved_xs = saved_metadata.get("cross_sections")
+        if current_xs != saved_xs:
+            mismatches.append(
+                f"cross_sections: checkpoint={saved_xs}, current={current_xs}"
+            )
+
         return mismatches
 
     def reconstruct_from_deltas(self, state: SnapshotState) -> np.ndarray:
