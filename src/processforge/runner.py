@@ -355,6 +355,7 @@ def _run_info_with_provenance(
     x0: Any = None,
     var_names: list[str] | None = None,
     cross_sections: dict | None = None,
+    effective_settings: dict | None = None,
 ):
     """Build :class:`RunInfo` including engine version + effective config."""
     return build_run_info(
@@ -363,9 +364,37 @@ def _run_info_with_provenance(
         var_names=var_names,
         engine_versions=getattr(shared, "engine_versions", None),
         effective_config=config,
+        effective_settings=effective_settings,
         applied_overrides=getattr(shared, "applied_overrides", None),
         cross_sections=cross_sections,
     )
+
+
+def _collect_effective_settings(fs: Any) -> dict:
+    """Collect per-unit effective engine settings from engine outputs.
+
+    Returns a mapping ``unit_name -> settings summary`` for every engine
+    output that recorded one (e.g. FESTIM's explicit mesh/time-stepping/solver
+    summary in ``diagnostics["festim"]["effective_settings"]``).  Engines
+    without such a summary contribute nothing.  Malformed records are skipped
+    (provenance must never fail a completed run).
+    """
+    collected: dict = {}
+    for unit_name, out in getattr(fs, "engine_outputs", {}).items():
+        if not isinstance(out, EngineOutput):
+            continue
+        settings = None
+        # Prefer the provider-recorded provenance summary…
+        if out.provenance is not None and out.provenance.solver_settings:
+            settings = out.provenance.solver_settings
+        # …falling back to the engine's diagnostics block.
+        if not settings:
+            meta = (out.diagnostics or {}).get(out.engine)
+            if isinstance(meta, dict) and meta.get("effective_settings"):
+                settings = meta["effective_settings"]
+        if isinstance(settings, dict) and settings:
+            collected[unit_name] = settings
+    return collected
 
 
 def _collect_cross_sections(fs: Any) -> dict:
@@ -640,6 +669,7 @@ def run_flowsheet(
         run_info = _run_info_with_provenance(
             config, shared, x0, var_names,
             cross_sections=_collect_cross_sections(fs),
+            effective_settings=_collect_effective_settings(fs),
         )
         snap_x, snap_vn, snap_backend, snap_ok = x0, var_names, "dynamic", True
     elif hydraulics_enabled:
@@ -669,6 +699,7 @@ def run_flowsheet(
         run_info = _run_info_with_provenance(
             config, shared, x0, var_names,
             cross_sections=_collect_cross_sections(fs),
+            effective_settings=_collect_effective_settings(fs),
         )
         snap_x, snap_vn = x0, var_names
         snap_backend = "hydraulic"
@@ -692,6 +723,7 @@ def run_flowsheet(
         run_info = _run_info_with_provenance(
             config, shared, fs.x0, fs.var_names,
             cross_sections=_collect_cross_sections(fs),
+            effective_settings=_collect_effective_settings(fs),
         )
         snap_x, snap_vn = fs.x_converged, fs.var_names
         snap_backend = getattr(fs, "backend", "scipy")
@@ -905,6 +937,7 @@ def apply_flowsheet(
         run_info = _run_info_with_provenance(
             config, shared, fs.x0, fs.var_names,
             cross_sections=_collect_cross_sections(fs),
+            effective_settings=_collect_effective_settings(fs),
         )
         persist_run(archive, fs, run_id, results, run_info, config, base_name, snapshot_id)
         logger.info("=== Apply Summary ===")
@@ -973,6 +1006,7 @@ def apply_flowsheet(
             run_info = _run_info_with_provenance(
                 config, shared, tmp_fs.x0, tmp_fs.var_names,
                 cross_sections=tmp_xs,
+                effective_settings=_collect_effective_settings(tmp_fs),
             )
             persist_run(archive, tmp_fs, run_id, tmp_fs.results, run_info, config, base_name, snapshot_id)
             logger.info("Homotopy apply succeeded. New snapshot saved.")

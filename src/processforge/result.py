@@ -111,6 +111,8 @@ def _store_run_info(root, run_info: RunInfo | dict) -> None:
                 .attrs      → var_names  (JSON list of string labels)
             engine_versions   – JSON string (provider/unit version provenance)
             effective_config  – JSON string (intent + applied overrides)
+            effective_settings– JSON string (per-unit resolved mesh/solver
+                                 settings summaries)
             applied_overrides – JSON string (override audit trail)
             cross_sections    – JSON string (per-unit cross-section status)
     """
@@ -143,6 +145,7 @@ def _store_run_info(root, run_info: RunInfo | dict) -> None:
     _EMPTY_PROVENANCE_DEFAULTS = {
         "engine_versions": {},
         "effective_config": {},
+        "effective_settings": {},
         "applied_overrides": [],
         "cross_sections": {},
     }
@@ -231,6 +234,7 @@ def _build_schema(root) -> ResultSchema:
         for key, default in (
             ("engine_versions", {}),
             ("effective_config", {}),
+            ("effective_settings", {}),
             ("applied_overrides", []),
             ("cross_sections", {}),
         ):

@@ -640,6 +640,11 @@ class RunInfo(BaseModel):
       owner to ``{"engine", "pinned_version", "resolved_version"}``.
     * ``effective_config`` — the effective configuration (simulation intent
       with the matching inline overrides applied).
+    * ``effective_settings`` — per-unit, engine-owned summaries of the
+      resolved mesh/time-stepping/solver settings actually used by the run
+      (e.g. FESTIM mesh vertex counts and tolerances after
+      ``festim_overrides`` were applied).  Empty for engines that do not
+      record one.
     * ``applied_overrides`` — the audit trail of every override entry that
       was applied.
     * ``cross_sections`` — per-unit :class:`CrossSectionsStatus` records for
@@ -659,6 +664,7 @@ class RunInfo(BaseModel):
     var_names: Optional[list[str]] = None
     engine_versions: dict = Field(default_factory=dict)
     effective_config: dict = Field(default_factory=dict)
+    effective_settings: dict = Field(default_factory=dict)
     applied_overrides: list = Field(default_factory=list)
     cross_sections: dict[str, CrossSectionsStatus] = Field(default_factory=dict)
 

@@ -12,9 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Engine version resolution for Docker (worker `/health`) and Python (`importlib.metadata`) providers.
 - Pre-run validation: unknown keys, bad targets, unsatisfied pins fail fast.
 - Run provenance records `pinned_version`, `resolved_version`, `effective_config`, and applied-override audit trail.
+- Explicit `effective_settings` in run provenance: per-unit summaries of the resolved mesh, time-stepping, and solver tolerances actually used by the run (populated by the FESTIM provider from the post-`festim_overrides` model; also recorded on the unit's own `diagnostics.festim` and `provenance.solver_settings`).
+- FESTIM provider validates unit-level `engine_version` pins against the runtime FESTIM version before building the problem (defence-in-depth alongside the runner-level check).
 
 ## Fixed
 - Flat-map shorthand rejects reserved scoped-entry keys (`values`, `versions`, `targets`) with a clear "wrap in a list" hint.
+- FESTIM provider no longer records meaningless OpenMC-style placeholders (`nuclear_data_version`, `keff`) in its run diagnostics.
 
 
 ## [0.7.6] - 2026-11-25

@@ -247,6 +247,7 @@ class _FakeHydrogenTransportProblem:
 
 def make_fake_festim() -> types.ModuleType:
     mod = types.ModuleType("festim")
+    mod.__version__ = "2.0.0"
     mod.Mesh1D = _FakeMesh1D
     mod.Material = _FakeMaterial
     mod.Species = _FakeSpecies
@@ -880,6 +881,254 @@ class TestFestimRunSimulation:
 
 
 # ---------------------------------------------------------------------------
+# 7b. Effective-settings summarizer (explicit run metadata)
+# ---------------------------------------------------------------------------
+
+
+class TestFestimEffectiveSettingsSummary:
+    """summarize_effective_settings produces an explicit, JSON-ready summary."""
+
+    def _model_from_flowsheet(self, path="flowsheets/festim/tds_tungsten.json"):
+        from processforge.schemas.festim.festim_model import FestimModel
+
+        sc = _unit_config_from_flowsheet(path).solver_config
+        return FestimModel.model_validate(sc)
+
+    def test_summary_shape(self, fake_festim):
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+
+        summary = summarize_effective_settings(self._model_from_flowsheet())
+        assert set(summary) == {"mesh", "time_stepping", "solver"}
+        assert set(summary["solver"]) == {
+            "atol", "rtol", "max_iterations", "element_degree",
+            "convergence_criterion",
+        }
+        assert set(summary["time_stepping"]) == {"transient", "final_time", "stepsize"}
+
+    def test_mesh_summary_from_segments(self, fake_festim):
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+
+        summary = summarize_effective_settings(self._model_from_flowsheet())
+        mesh = summary["mesh"]
+        # 200 + 300 + 200 concatenated vertices (matching the built mesh).
+        assert mesh["num_vertices"] == 700
+        assert mesh["bounds"] == [0.0, pytest.approx(20e-6)]
+        assert mesh["min_spacing"] > 0
+        assert mesh["max_spacing"] >= mesh["min_spacing"]
+        assert mesh["segments"] == [
+            {"start": 0.0, "stop": pytest.approx(3e-8), "num": 200},
+            {"start": pytest.approx(3e-8), "stop": pytest.approx(3e-6), "num": 300},
+            {"start": pytest.approx(3e-6), "stop": pytest.approx(20e-6), "num": 200},
+        ]
+
+    def test_mesh_summary_from_explicit_vertices(self, fake_festim):
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+        from processforge.schemas.festim.festim_model import (
+            FestimModel,
+            MeshConfig,
+        )
+
+        model = self._model_from_flowsheet()
+        # Rebuild with explicit vertices instead of segments.
+        vertices = [0.0, 1.0, 2.0, 4.0]
+        patched = model.model_copy(
+            update={"mesh": MeshConfig(vertices=vertices)}
+        )
+        summary = summarize_effective_settings(patched)
+        mesh = summary["mesh"]
+        assert mesh["num_vertices"] == 4
+        assert mesh["bounds"] == [0.0, 4.0]
+        assert mesh["min_spacing"] == pytest.approx(1.0)
+        assert mesh["max_spacing"] == pytest.approx(2.0)
+        assert "segments" not in mesh
+
+    def test_mesh_summary_from_vertex_blocks(self, fake_festim):
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+        from processforge.schemas.festim.festim_model import (
+            FestimModel,
+            MeshConfig,
+        )
+
+        model = self._model_from_flowsheet()
+        patched = model.model_copy(
+            update={"mesh": MeshConfig(vertices=[[0.0, 1.0], [5.0, 6.0]])}
+        )
+        mesh = summarize_effective_settings(patched)["mesh"]
+        # Two disconnected blocks — 4 raw vertices, 4 unique.
+        assert mesh["num_vertices"] == 4
+        assert mesh["bounds"] == [0.0, 6.0]
+        assert mesh["min_spacing"] == pytest.approx(1.0)
+
+    def test_time_stepping_transient_with_after_t_max_stepsize(self, fake_festim):
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+
+        ts = summarize_effective_settings(self._model_from_flowsheet())[
+            "time_stepping"
+        ]
+        assert ts["transient"] is True
+        assert ts["final_time"] == pytest.approx(500)
+        step = ts["stepsize"]
+        assert step["initial_value"] == pytest.approx(0.5)
+        assert step["growth_factor"] == pytest.approx(1.1)
+        assert step["cutback_factor"] == pytest.approx(0.9)
+        assert step["target_nb_iterations"] == 4
+        # The after_t profile is summarized structurally, not dropped.
+        assert step["max_stepsize"] == {
+            "type": "after_t", "after_t": pytest.approx(450), "value": pytest.approx(0.5),
+        }
+        assert step["milestones"] == [400, 450, 500]
+
+    def test_time_stepping_steady_state_has_empty_stepsize(self, fake_festim):
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+
+        model = self._model_from_flowsheet()
+        patched = model.model_copy(
+            update={"transient": False, "final_time": None, "stepsize": None}
+        )
+        ts = summarize_effective_settings(patched)["time_stepping"]
+        assert ts["transient"] is False
+        assert ts["final_time"] is None
+        assert ts["stepsize"] == {}
+
+    def test_solver_tolerances_reflect_overrides(self, fake_festim):
+        """The summary is derived from the *effective* (post-override) model."""
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+
+        model = self._model_from_flowsheet()
+        summary_atol = summarize_effective_settings(model)["solver"]["atol"]
+        assert summary_atol == pytest.approx(1e-10)
+
+        # Simulate a festim_overrides merge (atol 1e-8, 50 iterations).
+        patched = model.model_copy(
+            update={"atol": 1e-8, "max_iterations": 50}
+        )
+        solver = summarize_effective_settings(patched)["solver"]
+        assert solver["atol"] == pytest.approx(1e-8)
+        assert solver["rtol"] == pytest.approx(1e-10)
+        assert solver["max_iterations"] == 50
+
+    def test_summary_is_json_serializable(self, fake_festim):
+        import json
+
+        from processforge.providers.festim.metadata import (
+            summarize_effective_settings,
+        )
+
+        payload = json.dumps(
+            summarize_effective_settings(self._model_from_flowsheet())
+        )
+        assert json.loads(payload)["solver"]["atol"] == 1e-10
+
+
+# ---------------------------------------------------------------------------
+# 7c. Explicit FESTIM run metadata on EngineOutput
+# ---------------------------------------------------------------------------
+
+
+class TestFestimRunMetadata:
+    """run_simulation records pinned/resolved versions + effective settings."""
+
+    def test_provenance_and_diagnostics_recorded(self, tmp_path, fake_festim):
+        provider = _init_provider(
+            tmp_path,
+            {"tungsten": _mat(1, "tungsten")},
+            fake_festim=fake_festim,
+        )
+        unit_cfg = _unit_config_from_flowsheet("flowsheets/festim/tds_tungsten.json")
+
+        result = provider.run_simulation(unit_cfg, {})
+        assert result.status == "completed"
+
+        # Provenance carries the resolved version + the explicit settings.
+        assert result.provenance.provider_version == "2.0.0"
+        assert result.provenance.solver_settings["solver"]["atol"] == pytest.approx(1e-10)
+        assert result.provenance.solver_settings["mesh"]["num_vertices"] == 700
+
+        # Diagnostics carry the full explicit metadata block.
+        meta = result.diagnostics["festim"]
+        assert meta["pinned_version"] is None  # no unit-level pin declared
+        assert meta["resolved_version"] == "2.0.0"
+        assert meta["effective_settings"] == result.provenance.solver_settings
+
+    def test_satisfied_unit_pin_recorded(self, tmp_path, fake_festim):
+        from processforge.types import UnitConfig
+
+        provider = _init_provider(
+            tmp_path,
+            {"tungsten": _mat(1, "tungsten")},
+            fake_festim=fake_festim,
+        )
+        unit_cfg = _unit_config_from_flowsheet("flowsheets/festim/tds_tungsten.json")
+        unit_cfg = unit_cfg.model_copy(update={"engine_version": ">=2.0"})
+
+        result = provider.run_simulation(unit_cfg, {})
+        assert result.diagnostics["festim"]["pinned_version"] == ">=2.0"
+        assert result.diagnostics["festim"]["resolved_version"] == "2.0.0"
+
+    def test_unsatisfied_unit_pin_fails_before_run(self, tmp_path, fake_festim, monkeypatch):
+        from processforge.engine_config import EngineConfigError
+
+        provider = _init_provider(
+            tmp_path,
+            {"tungsten": _mat(1, "tungsten")},
+            fake_festim=fake_festim,
+        )
+        unit_cfg = _unit_config_from_flowsheet("flowsheets/festim/tds_tungsten.json")
+        unit_cfg = unit_cfg.model_copy(update={"engine_version": ">=3.0"})
+
+        ran = {"called": False}
+
+        def _boom(self):
+            ran["called"] = True
+
+        monkeypatch.setattr(_FakeHydrogenTransportProblem, "run", _boom)
+
+        with pytest.raises(
+            EngineConfigError, match="version pin '>=3.0' is not satisfied"
+        ):
+            provider.run_simulation(unit_cfg, {})
+        assert ran["called"] is False
+
+    def test_failure_output_still_records_metadata(
+        self, tmp_path, fake_festim, monkeypatch
+    ):
+        provider = _init_provider(
+            tmp_path,
+            {"tungsten": _mat(1, "tungsten")},
+            fake_festim=fake_festim,
+        )
+        unit_cfg = _unit_config_from_flowsheet("flowsheets/festim/tds_tungsten.json")
+
+        def boom(self):
+            raise RuntimeError("SNES diverged")
+
+        monkeypatch.setattr(
+            _FakeHydrogenTransportProblem, "run", boom
+        )
+
+        result = provider.run_simulation(unit_cfg, {})
+        assert result.status == "failed"
+        meta = result.diagnostics["festim"]
+        assert meta["resolved_version"] == "2.0.0"
+        assert meta["effective_settings"]["solver"]["atol"] == pytest.approx(1e-10)
+        assert result.provenance.provider_version == "2.0.0"
+
+
+# ---------------------------------------------------------------------------
 # End-to-end: FESTIM TDS parameter sweep with isolated run metadata
 # ---------------------------------------------------------------------------
 
@@ -1052,6 +1301,26 @@ def test_tds_parameter_sweep_isolates_run_metadata(
             assert (
                 applied[0]["values"] == point["expect"]["override_values"]
             )
+
+        # Explicit effective-settings metadata: pinned/resolved versions and
+        # the resolved mesh/time-stepping/solver settings for the unit.
+        assert prov["effective_settings"]["tds_solver"]["solver"]["atol"] == (
+            point["expect"]["atol"]
+        )
+        assert prov["effective_settings"]["tds_solver"]["solver"]["rtol"] == (
+            point["expect"]["rtol"]
+        )
+        assert (
+            prov["effective_settings"]["tds_solver"]["solver"]["max_iterations"]
+            == point["expect"]["max_iterations"]
+        )
+        eff_settings = prov["effective_settings"]["tds_solver"]
+        assert eff_settings["mesh"]["num_vertices"] == 700
+        assert eff_settings["time_stepping"]["final_time"] == pytest.approx(500)
+        assert eff_settings["time_stepping"]["stepsize"]["milestones"] == [400, 450, 500]
+        unit_output = manifest["units"]["tds_solver"]
+        assert unit_output["diagnostics"]["festim"]["resolved_version"] == "2.0.0"
+        assert unit_output["provenance"]["provider_version"] == "2.0.0"
 
     # ------------------------------------------------------------------
     # Cross-point isolation assertions
