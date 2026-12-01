@@ -10,6 +10,37 @@ These tests validate:
   ``FestimModel`` (via a ``fake_festim`` module injected into ``sys.modules``).
 - ``run_simulation`` runs the problem in the resolved run directory and
   extracts scalars + time-series from the exports.
+
+Surrogate TDS Observable (test-only)
+------------------------------------
+The fake ``HydrogenTransportProblem`` can optionally emit a deterministic,
+synthetic TDS response when ``_FESTIM_CTRL.sensitivity`` is enabled.  This is
+*not* a physical desorption model — it is a deliberately simplified algebraic
+surrogate used only inside the test suite to prove that the parameter sweep
+actually varies the *built* FESTIM model and that the intent /
+``festim_overrides`` separation is observable in the outputs.
+
+Definition (all quantities read from the built ``HydrogenTransportProblem``)::
+
+    trap_density       = Σ n_i        # n_i of each implicit (empty-trap) species
+                                      # appearing as a reaction reactant [mol/m³]
+    detrapping_energy  = mean(E_p)    # mean detrapping barrier of reactions that
+                                      # have a product [eV]
+    detrapping_factor  = 1.0 / (1.0 + detrapping_energy)   # ∈ (0, 1]
+    mesh_factor        = num_vertices / (num_vertices + 700.0)  # → 1.0 as mesh refines
+    peak_flux          = trap_density × detrapping_factor × mesh_factor
+
+``peak_flux`` is written to every scalar export and
+``data = [0.5, 0.75, 1.0] × peak_flux`` to every time-series export, so the
+sweep test can assert *relative* sensitivity:
+
+* higher trap density            → higher ``peak_flux``  (monotonic)
+* higher detrapping energy       → lower  ``peak_flux``  (anti-monotonic)
+* finer mesh                     → higher ``peak_flux``  (toward the fine limit)
+* solver/stepsize-only override  → same   ``peak_flux``  (physics unchanged)
+
+When ``_FESTIM_CTRL.sensitivity`` is ``False`` (default) the fake backend
+emits the constant ``12.34`` values used by every other provider test.
 """
 
 from __future__ import annotations
@@ -23,6 +54,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from loguru import logger
 
 from processforge.providers.base import AbstractProvider
 from processforge.providers.registry import _PROVIDERS
@@ -230,19 +262,130 @@ class _FakeSettings:
         self.convergence_criterion = convergence_criterion
 
 
+class _FESTIM_CTRL:
+    """Test-level run record for the fake FESTIM backend.
+
+    ``calls`` records every ``problem.run()`` invocation so sweep tests can
+    assert that the *built model* actually carried the effective intent and
+    numerical values — proving parameter behaviour, not just metadata.
+    """
+
+    calls: list[dict] = []
+    sensitivity: bool = False
+
+    @classmethod
+    def reset(cls, *, sensitivity: bool = False) -> None:
+        cls.calls.clear()
+        cls.sensitivity = sensitivity
+
+    @classmethod
+    def last(cls) -> dict | None:
+        return cls.calls[-1] if cls.calls else None
+
+
 class _FakeHydrogenTransportProblem:
+    """Minimal stand-in for ``festim.HydrogenTransportProblem``.
+
+    In normal mode every export receives the fixed scalar ``12.34`` so existing
+    tests require no changes.  When ``_FESTIM_CTRL.sensitivity`` is enabled it
+    emits the :ref:`surrogate TDS observable <surrogate-tds>` defined in the
+    module docstring, derived from the *built* mesh, traps and reactions.
+    """
+
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
+
+    @staticmethod
+    def _reaction_intent(problem) -> tuple[list[float], list[float]]:
+        """Return per-reaction trap densities and detrapping barriers.
+
+        Trap density is the sum of ``n`` across the implicit (empty-trap)
+        species acting as reactants; the barrier is the reaction's ``E_p``
+        (present only for detrapping reactions with a product).
+        """
+        traps: list[float] = []
+        barriers: list[float] = []
+        for rxn in getattr(problem, "reactions", []) or []:
+            density = 0.0
+            for reactant in rxn.reactant:
+                if hasattr(reactant, "n"):
+                    density += float(reactant.n)
+            traps.append(density)
+            if rxn.product and rxn.E_p is not None:
+                barriers.append(float(rxn.E_p))
+        return traps, barriers
+
+    def _surrogate_peak(self) -> float:
+        """Compute the deterministic surrogate TDS peak flux.
+
+        See the module docstring for the formula, units and the explicit
+        "test surrogate, not a physical desorption model" caveat.
+        """
+        traps, barriers = self._reaction_intent(self)
+        trap_density = sum(traps)
+        detrapping_energy = sum(barriers) / len(barriers) if barriers else 0.0
+        detrapping_factor = 1.0 / (1.0 + detrapping_energy)
+
+        mesh = getattr(self, "mesh", None)
+        num_vertices = len(getattr(mesh, "vertices", [])) if mesh is not None else 0
+        mesh_factor = num_vertices / (num_vertices + 700.0)
+
+        peak = trap_density * detrapping_factor * mesh_factor
+        logger.debug(
+            f"fake FESTIM surrogate: trap_density={trap_density:.4f} "
+            f"detrapping_energy={detrapping_energy:.3f} "
+            f"mesh_vertices={num_vertices} peak_flux={peak:.6f}"
+        )
+        return float(peak)
 
     def initialise(self):
         pass
 
     def run(self):
+        peak = self._surrogate_peak() if _FESTIM_CTRL.sensitivity else None
         for export in getattr(self, "exports", []) or []:
             if hasattr(export, "title"):
-                export.value = 12.34
+                export.value = peak if peak is not None else 12.34
             export.t = [0.0, 1.0, 2.0]
-            export.data = [1.0, 2.0, 3.0]
+            export.data = (
+                [0.5 * peak, 0.75 * peak, 1.0 * peak]
+                if peak is not None
+                else [1.0, 2.0, 3.0]
+            )
+        self._capture_run(peak)
+
+    def _capture_run(self, peak: "float | None"):
+        """Record the built model + execution context for sweep assertions."""
+        traps, barriers = self._reaction_intent(self)
+
+        mesh = getattr(self, "mesh", None)
+        num_vertices = len(getattr(mesh, "vertices", [])) if mesh is not None else 0
+
+        settings = getattr(self, "settings", None)
+        stepsize = getattr(settings, "stepsize", None)
+        milestones = (
+            list(stepsize.milestones)
+            if stepsize is not None and getattr(stepsize, "milestones", None)
+            else []
+        )
+
+        _FESTIM_CTRL.calls.append(
+            {
+                "cwd": str(Path.cwd()),
+                "trap_densities": traps,
+                "detrapping_energies": barriers,
+                "trap_density": sum(traps),
+                "E_p_mean": (sum(barriers) / len(barriers) if barriers else 0.0),
+                "num_vertices": num_vertices,
+                "peak_flux": peak,
+                "atol": getattr(settings, "atol", None),
+                "rtol": getattr(settings, "rtol", None),
+                "max_iterations": getattr(settings, "max_iterations", None),
+                "final_time": getattr(settings, "final_time", None),
+                "step_initial": getattr(stepsize, "initial_value", None),
+                "milestones": milestones,
+            }
+        )
 
 
 def make_fake_festim() -> types.ModuleType:
@@ -384,8 +527,6 @@ class TestFestimMaterialValidation:
         assert mat.solubility_law == "sievert"
 
     def test_build_material_warns_on_missing_optional_fields(self, fake_festim):
-        from loguru import logger
-
         from processforge.providers.festim import FestimBuildHelpers
 
         captured = []
@@ -1340,3 +1481,557 @@ def test_tds_parameter_sweep_isolates_run_metadata(
     assert p0_eff["solver_config"]["atol"] == 1e-10
     assert p0_eff["solver_config"]["rtol"] == 1e-10
     assert p0_eff["solver_config"]["max_iterations"] == 30
+
+
+# ---------------------------------------------------------------------------
+# Surrogate TDS observable: monotonicity sanity check (unit-level)
+# ---------------------------------------------------------------------------
+
+
+def test_surrogate_tds_monotonicity(fake_festim, tmp_path):
+    """The surrogate formula is monotonic in the directions the sweep asserts.
+
+    Guards against the end-to-end sensitivity assertions being tautological:
+    trap density ↑ ⇒ peak ↑, detrapping energy ↑ ⇒ peak ↓, finer mesh ⇒ peak ↑,
+    and a solver-only change leaves the physical peak unchanged.
+    """
+    from processforge.types import UnitConfig
+
+    flowsheet = (
+        Path(__file__).resolve().parents[1]
+        / "flowsheets"
+        / "festim"
+        / "tds_tungsten.json"
+    )
+    base = json.loads(flowsheet.read_text())
+    base_solver_config = copy.deepcopy(
+        base["units"]["tds_solver"]["solver_config"]
+    )
+
+    provider = _init_provider(
+        tmp_path, {"tungsten": _mat(1, "tungsten")}, fake_festim=fake_festim
+    )
+
+    def _run(solver_config: dict) -> dict:
+        _FESTIM_CTRL.reset(sensitivity=True)
+        uc = UnitConfig(
+            type="SolverUnit",
+            provider="festim",
+            sim_type="hydrogen_transport_tds",
+            solver_config=solver_config,
+        )
+        provider.run_simulation(uc, {})
+        captured = _FESTIM_CTRL.last()
+        assert captured is not None, "fake backend was not invoked"
+        return captured
+
+    baseline = _run(copy.deepcopy(base_solver_config))
+    assert baseline["peak_flux"] is not None
+
+    # Trap density ↑ → peak ↑ (monotonic).
+    dense_cfg = copy.deepcopy(base_solver_config)
+    dense_cfg["implicit_species"][0]["n"] *= 2.0
+    dense = _run(dense_cfg)
+    assert dense["trap_densities"][0] > baseline["trap_densities"][0]
+    assert dense["peak_flux"] > baseline["peak_flux"]
+
+    # Detrapping energy ↑ → peak ↓ (anti-monotonic).
+    high_ep_cfg = copy.deepcopy(base_solver_config)
+    high_ep_cfg["reactions"][0]["E_p"] = 1.2
+    high_ep = _run(high_ep_cfg)
+    assert high_ep["detrapping_energies"][0] > baseline["detrapping_energies"][0]
+    assert high_ep["peak_flux"] < baseline["peak_flux"]
+
+    # Finer mesh → peak moves toward the fine-mesh limit (increases).
+    fine_cfg = copy.deepcopy(base_solver_config)
+    for segment in fine_cfg["mesh"]["segments"]:
+        segment["num"] *= 2
+    fine = _run(fine_cfg)
+    assert fine["num_vertices"] > baseline["num_vertices"]
+    assert fine["peak_flux"] > baseline["peak_flux"]
+
+    # Solver-only change → identical physics, different numerical settings.
+    solver_cfg = copy.deepcopy(base_solver_config)
+    solver_cfg["atol"] = 1e-12
+    solver_cfg["max_iterations"] = 100
+    solver_only = _run(solver_cfg)
+    assert solver_only["peak_flux"] == pytest.approx(baseline["peak_flux"])
+    assert solver_only["atol"] != baseline["atol"]
+    assert solver_only["max_iterations"] != baseline["max_iterations"]
+
+    logger.info(
+        "surrogate TDS monotonicity: "
+        f"baseline={baseline['peak_flux']:.6f} "
+        f"dense={dense['peak_flux']:.6f} "
+        f"high_Ep={high_ep['peak_flux']:.6f} "
+        f"fine_mesh={fine['peak_flux']:.6f} "
+        f"solver_only={solver_only['peak_flux']:.6f}"
+    )
+    _FESTIM_CTRL.reset(sensitivity=False)
+
+
+# ---------------------------------------------------------------------------
+# End-to-end: tungsten TDS sweep over experiment intent + festim_overrides
+# ---------------------------------------------------------------------------
+
+
+def test_tds_parameter_sweep_intent_and_overrides_sensitivity(
+    tmp_path, monkeypatch, fake_festim
+):
+    """Tungsten TDS sweep exercising intent / ``festim_overrides`` separation.
+
+    Mutates the shipped ``flowsheets/festim/tds_tungsten.json`` *in memory*
+    across sweep points (no new flowsheet files are written), varying:
+
+    * **experiment intent** — trap density (``implicit_species[0].n``) and
+      detrapping energy (``reactions[0].E_p``);
+    * **``festim_overrides``** — mesh resolution, time-step controls and
+      solver tolerances, plus a version-gated block that must be skipped.
+
+    Each point proves, end-to-end:
+
+    * the *built* FESTIM model carried the effective values (``_FESTIM_CTRL``);
+    * the surrogate TDS observable responds to intent and mesh but not to
+      solver-only overrides;
+    * the manifest records isolated metadata: pinned/resolved FESTIM versions
+      and explicit effective mesh/solver/time-stepping settings.
+    """
+    from processforge import engine_config as ec
+    from processforge.providers import manager as provider_manager
+    from processforge.providers import registry
+    from processforge.runner import run_flowsheet
+
+    # Stub FESTIM as a locally-installed engine with a known version.
+    monkeypatch.setattr(registry, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(provider_manager, "is_containerized", lambda _t: False)
+    monkeypatch.setattr(
+        "processforge.runner.is_containerized", lambda _t: False
+    )
+    monkeypatch.setattr(
+        ec,
+        "resolve_engine_version",
+        lambda engine: "2.0.0" if engine == "festim" else None,
+    )
+
+    flowsheet_base = (
+        Path(__file__).resolve().parents[1]
+        / "flowsheets"
+        / "festim"
+        / "tds_tungsten.json"
+    )
+    base = json.loads(flowsheet_base.read_text())
+    baseline_solver_config = copy.deepcopy(
+        base["units"]["tds_solver"]["solver_config"]
+    )
+    n_trap1 = baseline_solver_config["implicit_species"][0]["n"]
+    ep1 = baseline_solver_config["reactions"][0]["E_p"]
+
+    # Snapshot the shipped flowsheet JSON inventory — proves the sweep mutates
+    # configs only in memory and never writes per-point flowsheet files.
+    flowsheets_root = Path(__file__).resolve().parents[1] / "flowsheets"
+    before_flowsheet_files = {
+        str(p.relative_to(flowsheets_root))
+        for p in flowsheets_root.rglob("*.json")
+    }
+
+    sweep_points = [
+        {
+            "name": "baseline",
+            "mutate": lambda solver_config: None,
+            "expect": {
+                "n_trap1": n_trap1,
+                "E_p_first": ep1,
+                "num_vertices": 700,
+                "atol": 1e-10,
+                "rtol": 1e-10,
+                "max_iterations": 30,
+                "step_initial": 0.5,
+                "milestones": [400, 450, 500],
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "high_trap_density",
+            "mutate": lambda sc: sc["implicit_species"][0].__setitem__(
+                "n", n_trap1 * 2.0
+            ),
+            "expect": {
+                "n_trap1": n_trap1 * 2.0,
+                "E_p_first": ep1,
+                "num_vertices": 700,
+                "atol": 1e-10,
+                "rtol": 1e-10,
+                "max_iterations": 30,
+                "step_initial": 0.5,
+                "milestones": [400, 450, 500],
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "high_detrapping_energy",
+            "mutate": lambda sc: sc["reactions"][0].__setitem__("E_p", 1.2),
+            "expect": {
+                "n_trap1": n_trap1,
+                "E_p_first": 1.2,
+                "num_vertices": 700,
+                "atol": 1e-10,
+                "rtol": 1e-10,
+                "max_iterations": 30,
+                "step_initial": 0.5,
+                "milestones": [400, 450, 500],
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "refined_mesh_override",
+            "mutate": lambda sc: None,
+            "festim_overrides": [
+                {
+                    "values": {
+                        "mesh": {
+                            "segments": [
+                                {"start": 0.0, "stop": 30e-9, "num": 400},
+                                {"start": 30e-9, "stop": 3e-6, "num": 600},
+                                {"start": 3e-6, "stop": 20e-6, "num": 400},
+                            ]
+                        }
+                    },
+                    "versions": [">=2.0"],
+                }
+            ],
+            "expect": {
+                "n_trap1": n_trap1,
+                "E_p_first": ep1,
+                "num_vertices": 1400,
+                "atol": 1e-10,
+                "rtol": 1e-10,
+                "max_iterations": 30,
+                "step_initial": 0.5,
+                "milestones": [400, 450, 500],
+                "overrides_applied": 1,
+                "override_values": {
+                    "mesh": {
+                        "segments": [
+                            {"start": 0.0, "stop": 30e-9, "num": 400},
+                            {"start": 30e-9, "stop": 3e-6, "num": 600},
+                            {"start": 3e-6, "stop": 20e-6, "num": 400},
+                        ]
+                    }
+                },
+            },
+        },
+        {
+            "name": "tight_solver_override",
+            "mutate": lambda sc: None,
+            "festim_overrides": [
+                {
+                    "values": {
+                        "atol": 1e-12,
+                        "rtol": 1e-11,
+                        "max_iterations": 50,
+                        "stepsize": {
+                            "initial_value": 0.2,
+                            "growth_factor": 1.05,
+                            "cutback_factor": 0.95,
+                            "target_nb_iterations": 6,
+                            "max_stepsize": {
+                                "type": "after_t",
+                                "after_t": 450,
+                                "value": 0.3,
+                            },
+                            "milestones": [400, 420, 450, 500],
+                        },
+                    },
+                    "versions": [">=2.0"],
+                }
+            ],
+            "expect": {
+                "n_trap1": n_trap1,
+                "E_p_first": ep1,
+                "num_vertices": 700,
+                "atol": 1e-12,
+                "rtol": 1e-11,
+                "max_iterations": 50,
+                "step_initial": 0.2,
+                "milestones": [400, 420, 450, 500],
+                "overrides_applied": 1,
+                "override_values": {
+                    "atol": 1e-12,
+                    "rtol": 1e-11,
+                    "max_iterations": 50,
+                    "stepsize": {
+                        "initial_value": 0.2,
+                        "growth_factor": 1.05,
+                        "cutback_factor": 0.95,
+                        "target_nb_iterations": 6,
+                        "max_stepsize": {
+                            "type": "after_t",
+                            "after_t": 450,
+                            "value": 0.3,
+                        },
+                        "milestones": [400, 420, 450, 500],
+                    },
+                },
+            },
+        },
+        {
+            "name": "version_gated_skip",
+            "mutate": lambda sc: None,
+            "festim_overrides": [
+                {"values": {"atol": 1e-8}, "versions": [">=3.0"]}
+            ],
+            "expect": {
+                "n_trap1": n_trap1,
+                "E_p_first": ep1,
+                "num_vertices": 700,
+                "atol": 1e-10,
+                "rtol": 1e-10,
+                "max_iterations": 30,
+                "step_initial": 0.5,
+                "milestones": [400, 450, 500],
+                "overrides_applied": 0,
+            },
+        },
+    ]
+
+    point_results = []
+    peaks = []
+    for i, point in enumerate(sweep_points):
+        sweep_dir = tmp_path / f"sweep_{i}"
+        monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(sweep_dir))
+
+        config = copy.deepcopy(base)
+        config["providers"]["coolprop"] = {"type": "coolprop"}
+        config["providers"]["festim"]["engine_version"] = ">=2.0"
+
+        unit = config["units"]["tds_solver"]
+        point["mutate"](unit["solver_config"])
+        if "festim_overrides" in point:
+            unit["festim_overrides"] = copy.deepcopy(point["festim_overrides"])
+
+        # Enable the surrogate observable and reset the build-capture log.
+        _FESTIM_CTRL.reset(sensitivity=True)
+
+        exp = point["expect"]
+        logger.info(
+            f"TDS sweep [{i + 1}/{len(sweep_points)}] {point['name']}: "
+            f"intent n={exp['n_trap1']:.3f} E_p_first={exp['E_p_first']} | "
+            f"overrides={point.get('festim_overrides', 'none')}"
+        )
+
+        result = run_flowsheet(config, no_plot=True)
+        assert result.status == "converged", (
+            f"sweep point {point['name']} failed to converge"
+        )
+
+        manifest = json.loads(Path(result.manifest_path).read_text())
+        point_results.append((result, manifest))
+
+        # -- Build-time behaviour: the built FESTIM model matches intent. --
+        assert _FESTIM_CTRL.calls, (
+            f"sweep point {point['name']} did not invoke the FESTIM backend"
+        )
+        built = _FESTIM_CTRL.last()
+        assert built["trap_densities"][0] == pytest.approx(
+            exp["n_trap1"], rel=1e-6
+        ), (
+            f"{point['name']}: built trap density "
+            f"{built['trap_densities'][0]} != {exp['n_trap1']}"
+        )
+        assert built["detrapping_energies"][0] == pytest.approx(
+            exp["E_p_first"]
+        ), (
+            f"{point['name']}: built E_p {built['detrapping_energies'][0]} "
+            f"!= {exp['E_p_first']}"
+        )
+        assert built["num_vertices"] == exp["num_vertices"], (
+            f"{point['name']}: built mesh {built['num_vertices']} vertices "
+            f"!= {exp['num_vertices']}"
+        )
+        assert built["atol"] == exp["atol"]
+        assert built["rtol"] == exp["rtol"]
+        assert built["max_iterations"] == exp["max_iterations"]
+        assert built["step_initial"] == pytest.approx(exp["step_initial"])
+
+        # -- Run isolation: outputs live under this point's directory. --
+        sweep_dir_resolved = sweep_dir.resolve()
+        assert Path(result.archive_path).resolve().is_relative_to(
+            sweep_dir_resolved
+        ), f"{point['name']}: archive escaped {sweep_dir_resolved}"
+        assert Path(result.manifest_path).resolve().is_relative_to(
+            sweep_dir_resolved
+        ), f"{point['name']}: manifest escaped {sweep_dir_resolved}"
+
+        # -- Surrogate observable surfaced in the manifest fields. --
+        peak = built["peak_flux"]
+        assert peak is not None
+        peaks.append(peak)
+        flux_fields = [
+            f
+            for f in manifest["units"]["tds_solver"]["fields"]
+            if f["name"] == "H flux surface 1"
+        ]
+        assert flux_fields, f"{point['name']}: surface-flux field missing"
+        assert float(flux_fields[0]["quantity"]["value"][0]) == pytest.approx(
+            peak
+        ), (
+            f"{point['name']}: exported flux {flux_fields[0]['quantity']['value']} "
+            f"!= surrogate peak {peak}"
+        )
+        logger.info(
+            f"TDS sweep [{point['name']}] peak_flux={peak:.6f} "
+            f"(trap={built['trap_density']:.4f} "
+            f"E_p_mean={built['E_p_mean']:.3f} "
+            f"mesh={built['num_vertices']})"
+        )
+
+        prov = manifest["provenance"]
+        eff_unit = prov["effective_config"]["units"]["tds_solver"]
+
+        # -- Effective config: intent preserved, overrides merged/stripped. --
+        assert eff_unit["solver_config"]["atol"] == exp["atol"]
+        assert eff_unit["solver_config"]["rtol"] == exp["rtol"]
+        assert (
+            eff_unit["solver_config"]["max_iterations"] == exp["max_iterations"]
+        )
+        assert eff_unit["solver_config"]["implicit_species"][0]["n"] == (
+            pytest.approx(exp["n_trap1"])
+        )
+        assert eff_unit["solver_config"]["reactions"][0]["E_p"] == pytest.approx(
+            exp["E_p_first"]
+        )
+        assert "festim_overrides" not in eff_unit
+
+        # -- Pinned + resolved FESTIM versions. --
+        festim_ver = prov["engine_versions"]["providers"]["festim"]
+        assert festim_ver["pinned_version"] == ">=2.0"
+        assert festim_ver["resolved_version"] == "2.0.0"
+        unit_ver = prov["engine_versions"]["units"]["tds_solver"]
+        assert unit_ver["resolved_version"] == "2.0.0"
+
+        # -- Override audit trail. --
+        applied = prov["applied_overrides"]
+        assert len(applied) == exp["overrides_applied"], (
+            f"{point['name']}: applied {len(applied)} overrides, "
+            f"expected {exp['overrides_applied']}"
+        )
+        if exp["overrides_applied"]:
+            assert applied[0]["source"] == "festim_overrides"
+            assert applied[0]["values"] == exp["override_values"]
+            assert applied[0]["versions"] == [">=2.0"]
+
+        # -- Explicit effective mesh/solver/time-stepping metadata. --
+        eff_settings = prov["effective_settings"]["tds_solver"]
+        assert eff_settings["mesh"]["num_vertices"] == exp["num_vertices"]
+        assert eff_settings["solver"]["atol"] == exp["atol"]
+        assert eff_settings["solver"]["rtol"] == exp["rtol"]
+        assert (
+            eff_settings["solver"]["max_iterations"] == exp["max_iterations"]
+        )
+        assert (
+            eff_settings["time_stepping"]["stepsize"]["initial_value"]
+            == pytest.approx(exp["step_initial"])
+        )
+        assert eff_settings["time_stepping"]["stepsize"]["milestones"] == [
+            float(m) for m in exp["milestones"]
+        ]
+
+        # -- Per-unit provenance/diagnostics carry the same metadata. --
+        unit_output = manifest["units"]["tds_solver"]
+        assert unit_output["diagnostics"]["festim"]["resolved_version"] == "2.0.0"
+        # The pin is declared on the provider block, not this unit.
+        assert unit_output["diagnostics"]["festim"]["pinned_version"] is None
+        assert unit_output["provenance"]["provider_version"] == "2.0.0"
+        assert (
+            unit_output["provenance"]["solver_settings"]["mesh"]["num_vertices"]
+            == exp["num_vertices"]
+        )
+        logger.info(
+            f"TDS sweep [{point['name']}] effective_settings: "
+            f"mesh={eff_settings['mesh']['num_vertices']} "
+            f"atol={eff_settings['solver']['atol']} "
+            f"max_iter={eff_settings['solver']['max_iterations']} "
+            f"step_initial="
+            f"{eff_settings['time_stepping']['stepsize']['initial_value']}"
+        )
+
+    # ------------------------------------------------------------------
+    # Surrogate TDS sensitivity (relative, physics-aware assertions)
+    # ------------------------------------------------------------------
+    baseline_peak = peaks[0]
+    assert peaks[1] > baseline_peak, (
+        "doubling trap density should raise the TDS peak: "
+        f"{peaks[1]:.6f} vs {baseline_peak:.6f}"
+    )
+    assert peaks[2] < baseline_peak, (
+        "higher detrapping energy should lower the TDS peak: "
+        f"{peaks[2]:.6f} vs {baseline_peak:.6f}"
+    )
+    assert peaks[3] > baseline_peak, (
+        "refining the mesh should raise the TDS peak toward the fine limit: "
+        f"{peaks[3]:.6f} vs {baseline_peak:.6f}"
+    )
+    assert peaks[4] == pytest.approx(baseline_peak), (
+        "solver/stepsize-only overrides must not change the physical peak: "
+        f"{peaks[4]:.6f} vs {baseline_peak:.6f}"
+    )
+    assert peaks[5] == pytest.approx(baseline_peak), (
+        "a version-gated (skipped) override must not change the peak: "
+        f"{peaks[5]:.6f} vs {baseline_peak:.6f}"
+    )
+    logger.info(
+        "TDS sweep sensitivity summary: "
+        + " ".join(f"{p['name']}={peaks[i]:.6f}" for i, p in enumerate(sweep_points))
+    )
+
+    # ------------------------------------------------------------------
+    # Cross-point isolation (no leakage between deep-copied sweep points)
+    # ------------------------------------------------------------------
+    run_ids = [r[0].run_id for r in point_results]
+    assert len(set(run_ids)) == len(run_ids), "run_ids leaked across points"
+    hashes = [r[0].flowsheet_hash for r in point_results]
+    # baseline (0) and version_gated_skip (5) must share a hash: the skipped
+    # override leaves the effective config byte-identical to the baseline —
+    # which is exactly what proves the version gate fired.
+    assert hashes[0] == hashes[5], (
+        "version-gated skip should produce the same effective config as baseline"
+    )
+    # Every other point changes the effective config, so hashes must differ.
+    other_hashes = [hashes[i] for i in range(len(hashes) - 1)]
+    assert len(set(other_hashes)) == len(other_hashes), (
+        f"flowsheet_hash leaked across distinct points: {hashes}"
+    )
+
+    # Each point recorded a distinct effective config (no shared mutation).
+    eff_atols = [
+        m["provenance"]["effective_config"]["units"]["tds_solver"]
+        ["solver_config"]["atol"]
+        for _, m in point_results
+    ]
+    assert eff_atols == [1e-10, 1e-10, 1e-10, 1e-10, 1e-12, 1e-10], (
+        f"effective atol leaked across points: {eff_atols}"
+    )
+
+    # Re-read the first point's manifest — later points did not mutate it.
+    p0_eff = point_results[0][1]["provenance"]["effective_config"]["units"][
+        "tds_solver"
+    ]
+    assert p0_eff["solver_config"]["atol"] == 1e-10
+    assert p0_eff["solver_config"]["rtol"] == 1e-10
+    assert p0_eff["solver_config"]["max_iterations"] == 30
+    assert (
+        point_results[0][1]["provenance"]["effective_settings"]["tds_solver"]
+        ["mesh"]["num_vertices"]
+        == 700
+    )
+
+    # No per-point flowsheet files were written to the shipped directory.
+    after_flowsheet_files = {
+        str(p.relative_to(flowsheets_root))
+        for p in flowsheets_root.rglob("*.json")
+    }
+    assert after_flowsheet_files == before_flowsheet_files, (
+        "sweep created new flowsheet files instead of mutating in memory"
+    )
+
+    _FESTIM_CTRL.reset(sensitivity=False)

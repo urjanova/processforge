@@ -239,6 +239,44 @@ are visible in forensics.
 Warm starts also compare `engine_versions` against the checkpoint so an engine
 upgrade is reported as drift rather than silently reused.
 
+### TDS intent-vs-overrides sweep benchmark
+
+The tungsten TDS example (`flowsheets/festim/tds_tungsten.json`) is the
+reference benchmark for the **experiment intent / `festim_overrides`
+separation**. The test suite
+(`tests/test_festim_provider.py::test_tds_parameter_sweep_intent_and_overrides_sensitivity`)
+mutates the flowsheet *in memory* across a parameter sweep — no per-point
+flowsheet files are written — and varies both:
+
+* **experiment intent** — physical parameters such as the trap density
+  (`implicit_species[*].n`) and detrapping energy (`reactions[*].E_p`);
+* **`festim_overrides`** — numerical parameters such as mesh resolution,
+  time-step controls, and solver tolerances, including a version-gated block
+  (`versions: [">=3.0"]`) that must be skipped on a `2.0.0` runtime.
+
+Each sweep point runs end-to-end and asserts that:
+
+* the **built** FESTIM model carried the effective intent and numerical
+  settings (captured from the constructed `HydrogenTransportProblem`);
+* the manifest records isolated metadata: pinned/resolved FESTIM versions,
+  `applied_overrides`, and the explicit `effective_settings` mesh/solver/
+  time-stepping summary;
+* outputs stay under that point's output directory and no run metadata leaks
+  between points.
+
+To make the *behavioural* separation testable without a real FESTIM solve, the
+fake backend emits a deterministic **surrogate TDS observable** (test-only, not
+a physical desorption model):
+
+```
+peak_flux = trap_density × 1/(1 + mean_E_p) × num_vertices/(num_vertices + 700)
+```
+
+The sweep asserts the peak rises with trap density and mesh refinement, falls
+with detrapping energy, and is **unchanged** by solver-/stepsize-only
+overrides — demonstrating that intent, overrides, and numerical settings are
+recorded and applied independently.
+
 ### Worked example
 
 `flowsheets/closed-loop-chain-overrides.json` is the closed-loop recycle demo
