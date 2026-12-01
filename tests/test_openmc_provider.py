@@ -36,6 +36,10 @@ class _RunControl:
     sp_keff = None
     sp_tallies = None
     calls = []
+    # Radii passed to ``openmc.ZCylinder`` during the most recent build — the
+    # first entry is the core radius (build_helpers builds the core shell
+    # first). Reset between runs by the sweep loop and the fake_openmc fixture.
+    cylinders = []
 
 
 _CTRL = _RunControl()
@@ -163,6 +167,23 @@ class _FakeSurface:
         return _FakeRegion(self, neg=True)
 
 
+class _FakeZCylinder(_FakeSurface):
+    """Dedicated fake for ``openmc.ZCylinder`` so the core radius is captured.
+
+    ``build_reactor_core`` calls ``ZCylinder(r=core_radius, ...)`` first, so the
+    first recorded radius is the salt core radius and the rest are the
+    concentric shell outer radii.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        r = kwargs.get("r")
+        if r is None and args:
+            r = args[0]
+        self.r = r
+        _CTRL.cylinders.append(r)
+
+
 class _FakeCell:
     def __init__(self, fill=None, region=None):
         self.fill = fill
@@ -195,6 +216,12 @@ class _FakeModel:
         self.materials = materials
         self.settings = settings
         self.tallies = tallies
+        # Snapshot the ZCylinder radii captured during the just-completed
+        # ``build_reactor_core`` call and clear the shared buffer so the next
+        # model build (the EO solver dispatches the unit twice per run) starts
+        # fresh. Each ``model.run`` records only its own build's radii.
+        self._radii = list(_CTRL.cylinders)
+        _CTRL.cylinders.clear()
 
     def run(self, cwd, export_model_xml=False, **kwargs):
         _CTRL.calls.append(
@@ -203,6 +230,12 @@ class _FakeModel:
                 "export_model_xml": export_model_xml,
                 "xs_env": os.environ.get("OPENMC_CROSS_SECTIONS"),
                 "run_mode": getattr(self.settings, "run_mode", None),
+                # Effective solver/geometry values the provider actually built
+                # with — proves parameter behaviour, not just metadata.
+                "batches": getattr(self.settings, "batches", None),
+                "inactive": getattr(self.settings, "inactive", None),
+                "particles": getattr(self.settings, "particles", None),
+                "radii": list(self._radii),
             }
         )
         if _CTRL.raise_msg:
@@ -223,7 +256,7 @@ def make_fake_openmc() -> types.ModuleType:
     mod.IndependentSource = _FakeIndependentSource
     mod.Settings = _FakeSettings
     mod.Sphere = _FakeSphere
-    mod.ZCylinder = _FakeSurface
+    mod.ZCylinder = _FakeZCylinder
     mod.XPlane = _FakeSurface
     mod.YPlane = _FakeSurface
     mod.ZPlane = _FakeSurface
@@ -247,6 +280,7 @@ def fake_openmc(monkeypatch):
     fake = make_fake_openmc()
     monkeypatch.setitem(sys.modules, "openmc", fake)
     _CTRL.calls.clear()
+    _CTRL.cylinders.clear()
     _CTRL.result = None
     _CTRL.raise_msg = None
     _CTRL.sp_keff = None
@@ -902,6 +936,15 @@ def test_msre_parameter_sweep_isolates_run_metadata(
     with open(flowsheet, "r", encoding="utf-8") as f:
         base = json.load(f)
 
+    # Snapshot the shipped flowsheet directory before the sweep — proves the
+    # parameter sweep created no extra flowsheet JSON files (acceptance: the
+    # sweep runs in memory without writing per-point flowsheet files).
+    flowsheets_root = pathlib.Path(__file__).resolve().parents[1] / "flowsheets"
+    before_flowsheet_files = {
+        str(p.relative_to(flowsheets_root))
+        for p in flowsheets_root.rglob("*.json")
+    }
+
     sweep_points = [
         {
             "name": "baseline",
@@ -974,6 +1017,7 @@ def test_msre_parameter_sweep_isolates_run_metadata(
 
         # Reset fake OpenMC run control for this point.
         _CTRL.calls.clear()
+        _CTRL.cylinders.clear()
         _CTRL.result = str(sweep_dir / "statepoint.20.h5")
         _CTRL.raise_msg = None
         _CTRL.sp_keff = SimpleNamespace(n=1.01, s=0.003)
@@ -1027,6 +1071,70 @@ def test_msre_parameter_sweep_isolates_run_metadata(
         assert xs_meta["resolved_path"] == str(xs_file)
         assert xs_meta["env_var"] == "OPENMC_CROSS_SECTIONS"
 
+        # ----------------------------------------------------------------
+        # Provider build-time behaviour + output/path isolation per point.
+        # ----------------------------------------------------------------
+        # The EO solver dispatches the SolverUnit twice per run (once during
+        # _build_units and once during assemble_from_solution); both dispatches
+        # share the same provider instance, so they must share the same cwd
+        # and effective values. At least one call must have happened.
+        assert len(_CTRL.calls) >= 1, (
+            f"sweep point {point['name']} did not invoke the provider"
+        )
+        expected_run_dir = (sweep_dir / "openmc" / "msre_run").resolve()
+
+        # Every provider dispatch in this point ran in this sweep's run dir.
+        for j, call in enumerate(_CTRL.calls):
+            assert pathlib.Path(call["cwd"]).resolve() == expected_run_dir, (
+                f"sweep point {point['name']} call #{j} ran in "
+                f"{call['cwd']}, expected {expected_run_dir}"
+            )
+            # The provider actually built the model with the effective solver
+            # values — proves parameter behaviour, not just metadata.
+            assert call["batches"] == point["expect"]["batches"], (
+                f"sweep point {point['name']} call #{j} built with "
+                f"batches={call['batches']}, "
+                f"expected {point['expect']['batches']}"
+            )
+            assert call["particles"] == point["expect"]["particles"], (
+                f"sweep point {point['name']} call #{j} built with "
+                f"particles={call['particles']}, "
+                f"expected {point['expect']['particles']}"
+            )
+            # Reactor-core geometry: 5 shells (core + reflector + vessel + gap +
+            # structure); the first ZCylinder radius is the salt core radius.
+            assert len(call["radii"]) == 5, (
+                f"sweep point {point['name']} call #{j} built "
+                f"{len(call['radii'])} shells, expected 5"
+            )
+            assert call["radii"][0] == pytest.approx(
+                point["expect"]["core_radius"]
+            ), (
+                f"sweep point {point['name']} call #{j} core radius="
+                f"{call['radii'][0]}, "
+                f"expected {point['expect']['core_radius']}"
+            )
+
+        # The persisted archive + manifest live under this sweep's output root.
+        sweep_dir_resolved = sweep_dir.resolve()
+        assert pathlib.Path(result.archive_path).resolve().is_relative_to(
+            sweep_dir_resolved
+        ), (
+            f"sweep point {point['name']} archive_path "
+            f"{result.archive_path} escaped {sweep_dir_resolved}"
+        )
+        assert pathlib.Path(result.manifest_path).resolve().is_relative_to(
+            sweep_dir_resolved
+        ), (
+            f"sweep point {point['name']} manifest_path "
+            f"{result.manifest_path} escaped {sweep_dir_resolved}"
+        )
+        # The manifest's run_id matches the returned RunResult.
+        assert manifest["run_id"] == result.run_id, (
+            f"sweep point {point['name']} manifest run_id "
+            f"{manifest['run_id']} != result.run_id {result.run_id}"
+        )
+
     # ------------------------------------------------------------------
     # Cross-point isolation assertions
     # ------------------------------------------------------------------
@@ -1036,6 +1144,34 @@ def test_msre_parameter_sweep_isolates_run_metadata(
     hashes = [r[0].flowsheet_hash for r in point_results]
     assert len(set(hashes)) == len(hashes), (
         "flowsheet_hash leaked across points"
+    )
+
+    # Each sweep point persisted to its own archive path (no reuse).
+    archive_paths = [r[0].archive_path for r in point_results]
+    assert len(set(archive_paths)) == len(archive_paths), (
+        "archive_path leaked across points"
+    )
+
+    # The in-memory base flowsheet dict was not mutated by any sweep point —
+    # deep-copy + the runner's own JSON round-trip keep points isolated.
+    assert "openmc_overrides" in base["units"]["openmc_solver"], (
+        "base flowsheet lost its openmc_overrides block (mutated by a sweep point)"
+    )
+    assert base["units"]["openmc_solver"]["solver_config"]["particles"] == 20000, (
+        "base flowsheet solver_config.particles was mutated by a sweep point"
+    )
+    assert (
+        base["units"]["openmc_solver"]["geometry_config"]["core_radius"] == 72.5
+    ), "base flowsheet core_radius was mutated by a sweep point"
+
+    # The shipped flowsheet directory is unchanged — no per-point flowsheet
+    # JSON was written by the sweep.
+    after_flowsheet_files = {
+        str(p.relative_to(flowsheets_root))
+        for p in flowsheets_root.rglob("*.json")
+    }
+    assert before_flowsheet_files == after_flowsheet_files, (
+        "sweep wrote/removed flowsheet JSON files under flowsheets/"
     )
 
     # Point 0 still carries its baseline values.
