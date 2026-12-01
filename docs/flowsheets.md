@@ -222,8 +222,19 @@ Every successful run records, in the manifest `provenance` and the Zarr
   `engine`, `pinned_version`, and `resolved_version`;
 * `effective_config` — the simulation intent with applied overrides and
   normalized pins (override control blocks stripped);
-* `applied_overrides` — the audit trail of every override entry applied,
+* `effective_settings` — per-unit, engine-owned summaries of the resolved
+  mesh/time-stepping/solver settings actually used by the run. For FESTIM units
+  this records the effective mesh (vertex count, bounds, spacing, segments),
+  time-stepping (transient flag, final time, stepsize controls), and solver
+  tolerances (`atol`, `rtol`, `max_iterations`, `element_degree`,
+  `convergence_criterion`) *after* `festim_overrides` were applied — the same
+  summary is also attached to the unit's `provenance.solver_settings` in the
+  manifest, while pinned/resolved versions are recorded in `engine_versions`
+  (and echoed in `diagnostics.festim`).
   including its source block, target/version scopes, and values.
+
+Failed FESTIM runs record the same metadata so the settings an attempt used
+are visible in forensics.
 
 Warm starts also compare `engine_versions` against the checkpoint so an engine
 upgrade is reported as drift rather than silently reused.

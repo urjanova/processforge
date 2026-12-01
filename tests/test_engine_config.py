@@ -685,12 +685,50 @@ def test_run_info_zarr_records_empty_provenance(tmp_path):
     assert json.loads(attrs["engine_versions"]) == {}
     assert json.loads(attrs["applied_overrides"]) == []
     assert json.loads(attrs["cross_sections"]) == {}
+    assert json.loads(attrs["effective_settings"]) == {}
 
     prov = summarize_zarr_store(str(path))["schema"]["provenance"]
     assert prov["engine_versions"] == {}
     assert prov["applied_overrides"] == []
     assert prov["cross_sections"] == {}
+    assert prov["effective_settings"] == {}
     assert "effective_config" in prov
+
+
+def test_run_info_zarr_records_effective_settings(tmp_path):
+    """Per-unit effective engine settings are persisted and rehydrated."""
+    effective_settings = {
+        "tds_solver": {
+            "mesh": {"num_vertices": 700, "bounds": [0.0, 2e-05]},
+            "time_stepping": {
+                "transient": True,
+                "final_time": 500,
+                "stepsize": {"initial_value": 0.5, "milestones": [400, 450, 500]},
+            },
+            "solver": {
+                "atol": 1e-8,
+                "rtol": 1e-10,
+                "max_iterations": 50,
+                "element_degree": 1,
+                "convergence_criterion": "residual",
+            },
+        }
+    }
+    info = build_run_info(
+        {"simulation": {"mode": "steady"}},
+        effective_settings=effective_settings,
+    )
+    assert info.effective_settings == effective_settings
+
+    path = tmp_path / "results.zarr"
+    save_results_zarr({"feed": {"T": 300.0}}, str(path), info)
+
+    root = zarr.open_group(store=zarr.storage.LocalStore(str(path)), mode="r")
+    assert json.loads(root["run_info"].attrs["effective_settings"]) == (
+        effective_settings
+    )
+    prov = summarize_zarr_store(str(path))["schema"]["provenance"]
+    assert prov["effective_settings"] == effective_settings
 
 
 def test_build_run_metadata_records_engine_versions():
@@ -1175,3 +1213,25 @@ def test_festim_prepare_satisfied_pin_is_recorded(local_festim):
 def test_festim_prepare_rejects_unsatisfied_pin(local_festim):
     with pytest.raises(EngineConfigError, match="version pin '3.0' is not satisfied"):
         prepare_engine_config(_festim_config(engine_version="3.0"))
+
+
+def test_festim_unit_level_pin_is_recorded(local_festim):
+    """A unit-level ``engine_version`` pin is validated and recorded too."""
+    config = _festim_config()
+    config["units"]["tds_solver"]["engine_version"] = ">=2.0"
+    effective, shared = prepare_engine_config(config)
+
+    assert shared.engine_versions["units"]["tds_solver"] == {
+        "engine": "festim",
+        "pinned_version": ">=2.0",
+        "resolved_version": "2.0.0",
+    }
+    # The pin is kept in the effective unit config (part of the intent).
+    assert effective["units"]["tds_solver"]["engine_version"] == ">=2.0"
+
+
+def test_festim_unit_level_pin_rejects_unsatisfied(local_festim):
+    config = _festim_config()
+    config["units"]["tds_solver"]["engine_version"] = ">=3.0"
+    with pytest.raises(EngineConfigError, match="tds_solver.*version pin '>=3.0'"):
+        prepare_engine_config(config)

@@ -59,6 +59,7 @@ def build_run_info(
     var_names: list[str] | None = None,
     engine_versions: dict | None = None,
     effective_config: dict | None = None,
+    effective_settings: dict | None = None,
     applied_overrides: list | None = None,
     cross_sections: dict | None = None,
 ) -> RunInfo:
@@ -75,6 +76,10 @@ def build_run_info(
                    ``engine`` / ``pinned_version`` / ``resolved_version``.
         effective_config: The effective configuration (intent + applied inline
                    overrides).  Defaults to *config* when omitted.
+        effective_settings: Per-unit, engine-owned summaries of the resolved
+                   mesh/time-stepping/solver settings actually used by the run
+                   (populated from each unit's ``EngineOutput`` provenance).
+                   Empty for engines that do not record one.
         applied_overrides: Audit trail of the override entries that were
                    applied during preparation.
         cross_sections: Per-unit cross-section status records for engines that
@@ -117,6 +122,7 @@ def build_run_info(
         var_names=list(var_names) if var_names is not None else None,
         engine_versions=dict(engine_versions or {}),
         effective_config=dict(effective_config or config),
+        effective_settings=dict(effective_settings or {}),
         applied_overrides=list(applied_overrides or []),
         cross_sections=cross_sections_typed,
     )

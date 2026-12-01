@@ -13,6 +13,7 @@ from processforge.schemas.festim.festim_model import FestimModel
 from processforge.types import EngineOutput, OutputProvenance
 
 from .build_helpers import FestimBuildHelpers
+from .metadata import summarize_effective_settings
 from .result_extraction import extract_results
 from .strategies import get_registered_sim_types
 
@@ -179,6 +180,54 @@ class FestimProvider(BaseSimulationProvider):
                 )
         return errors
 
+    def _resolve_and_check_pin(
+        self, unit_config: "UnitConfig"
+    ) -> "tuple[str | None, str | None]":
+        """Resolve the runtime FESTIM version and validate the unit's pin.
+
+        Returns ``(pinned_version, resolved_version)``.  Raises
+        :class:`~processforge.engine_config.EngineConfigError` on an
+        unsatisfied pin — defence-in-depth for direct provider use; the
+        standard runner path validates pins earlier via
+        ``prepare_engine_config``.
+        """
+        from processforge.engine_config import EngineConfigError
+        from ..engine_version import version_matches
+
+        pin = unit_config.engine_version
+        resolved = self.resolve_engine_version()
+        if pin is not None and not version_matches(resolved, pin):
+            hint = (
+                "Update the flowsheet pin or the provider runtime."
+                if resolved
+                else "The FESTIM runtime version could not be resolved "
+                "(check that FESTIM is installed in the container/runtime)."
+            )
+            raise EngineConfigError(
+                f"FestimProvider: FESTIM version pin '{pin}' is not satisfied "
+                f"by resolved version '{resolved or 'unknown'}'. {hint}"
+            )
+        return pin, resolved
+
+    def _run_metadata(
+        self,
+        festim_model: "FestimModel",
+        pinned_version: "str | None",
+        resolved_version: "str | None",
+    ) -> dict:
+        """Build the explicit FESTIM run-metadata block.
+
+        Records the pinned version (if any), the resolved FESTIM version, and
+        the effective mesh/time-stepping/solver settings actually used by the
+        run (post ``festim_overrides`` merge).  Deliberately explicit — nothing
+        is implied from the raw config.
+        """
+        return {
+            "pinned_version": pinned_version,
+            "resolved_version": resolved_version,
+            "effective_settings": summarize_effective_settings(festim_model),
+        }
+
     def run_simulation(
         self, unit_config: "UnitConfig", inlet: dict
     ) -> "EngineOutput":
@@ -197,9 +246,16 @@ class FestimProvider(BaseSimulationProvider):
                 f"Built-in types: {sorted(get_registered_sim_types())}"
             )
 
+        # Validate the version pin against the runtime *before* any engine
+        # work (defence-in-depth; the runner validates earlier too).
+        pinned_version, resolved_version = self._resolve_and_check_pin(unit_config)
+
         import festim
 
         festim_model = FestimModel.model_validate(unit_config.solver_config or {})
+        festim_meta = self._run_metadata(
+            festim_model, pinned_version, resolved_version
+        )
 
         helpers = FestimBuildHelpers()
         materials_map: dict = {}
@@ -229,7 +285,15 @@ class FestimProvider(BaseSimulationProvider):
                 f"FestimProvider: '{sim_type}' failed in '{run_dir}': {exc}"
             )
             err = classify_run_error("festim", exc)
-            return make_failed_output("festim", sim_type, run_dir, err)
+            failed = make_failed_output("festim", sim_type, run_dir, err)
+            # Failed runs still record the explicit FESTIM metadata so
+            # forensics can see the settings the attempt used.
+            failed.diagnostics["festim"] = festim_meta
+            failed.provenance = OutputProvenance(
+                provider_version=resolved_version or "",
+                solver_settings=dict(festim_meta["effective_settings"]),
+            )
+            return failed
         finally:
             os.chdir(prev_cwd)
 
@@ -237,25 +301,11 @@ class FestimProvider(BaseSimulationProvider):
             problem_kwargs["exports"], run_dir
         )
 
-        # Record FESTIM-specific runtime provenance for run metadata.  FESTIM
-        # has no OPENMC_CROSS_SECTIONS concept; instead we capture the nuclear
-        # data version (when the backend exposes one) and the effective
-        # multiplication factor for eigenvalue-type problems.  Both are
-        # best-effort and must never fail a completed run.
-        festim_diag: dict = {}
-        try:
-            nd_version = getattr(problem, "nuclear_data_version", None)
-            if nd_version is not None:
-                festim_diag["nuclear_data_version"] = str(nd_version)
-            keff = getattr(problem, "keff", None)
-            if keff is not None:
-                festim_diag["keff"] = float(keff)
-        except Exception as exc:  # noqa: BLE001 — provenance is best-effort
-            logger.debug(f"FestimProvider: could not record run provenance: {exc}")
-
+        # Record the explicit FESTIM run metadata (versions + effective
+        # settings) on the output so it lands in the manifest and Zarr
+        # ``run_info`` — no implicit placeholders.
         merged_diagnostics = dict(diagnostics)
-        if festim_diag:
-            merged_diagnostics["festim"] = festim_diag
+        merged_diagnostics["festim"] = festim_meta
 
         return EngineOutput(
             status="completed",
@@ -264,7 +314,10 @@ class FestimProvider(BaseSimulationProvider):
             fields=fields,
             artifacts=artifacts,
             diagnostics=merged_diagnostics,
-            provenance=OutputProvenance(),
+            provenance=OutputProvenance(
+                provider_version=resolved_version or "",
+                solver_settings=dict(festim_meta["effective_settings"]),
+            ),
             run_dir=str(run_dir),
         )
 
