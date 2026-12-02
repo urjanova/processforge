@@ -463,6 +463,7 @@ def _check_provider_references(config: dict) -> None:
     required_provider = not coolprop_declared
     required_thermo = not coolprop_declared  # will be refined below
     errors: list[str] = []
+    warnings: list[str] = []
 
     default = config.get("default_provider")
     if default is not None and default not in declared:
@@ -470,6 +471,18 @@ def _check_provider_references(config: dict) -> None:
             f"❌ 'default_provider' references '{default}', which is not "
             f"declared in the 'providers' block. "
             f"Declared providers: {sorted(declared)}"
+        )
+
+    # Warn if coolprop is declared in providers but default_provider is not set.
+    # This used to cause a runtime ValueError; now it works (CoolProp is the default),
+    # but users should be aware of the fallback behavior.
+    if coolprop_declared and default is None:
+        import loguru
+        loguru.logger.warning(
+            "⚠️  'coolprop' is declared in 'providers' but 'default_provider' is not set. "
+            "CoolProp will be used as the default provider automatically; units may omit "
+            "the ``provider`` key.  To explicitly set a different default, add "
+            "'default_provider': 'coolprop' to the flowsheet config."
         )
 
     for unit_name, unit_cfg in config.get("units", {}).items():

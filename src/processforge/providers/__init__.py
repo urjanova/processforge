@@ -16,8 +16,45 @@ Declare providers in the flowsheet JSON::
       }
     }
 
-Omitting the ``providers`` block (or a unit-level ``"provider"`` key) falls
-back to the built-in CoolProp provider — existing flowsheets are unaffected.
+The provider fallback logic works as follows:
+
+1. **No ``providers`` block declared**: CoolProp is the automatic default for
+   all units and streams. This is the simplest way to use Processforge and
+   requires no configuration.
+
+2. **``providers`` block declared with ``coolprop``**: CoolProp becomes the
+   default provider. Units and streams may omit the ``provider`` key and will
+   automatically use CoolProp. Example::
+
+     {
+       "providers": {"coolprop": {"type": "coolprop"}},
+       "units": {"tank": {"type": "Tank", "in": [], "out": "out", "P": 101325}}
+     }
+
+3. **``providers`` block declared WITHOUT ``coolprop``**: Every unit and stream
+   must explicitly set ``provider`` to select which backend performs the
+   computation. CoolProp will NOT be used as a fallback. Example::
+
+     {
+       "providers": {"openmc": {"type": "openmc"}},
+       "units": {
+         "tank": {"type": "Tank", "in": [], "out": "out", "provider": "coolprop", "P": 101325}
+       }
+     }
+
+4. **``default_provider`` set explicitly**: Overrides the automatic fallback
+   behavior. If set to a declared provider name, all units without an explicit
+   ``provider`` key will use that provider. Example::
+
+     {
+       "providers": {"coolprop": {"type": "coolprop"}},
+       "default_provider": "coolprop",
+       "units": {"tank": {"type": "Tank", "in": [], "out": "out", "P": 101325}}
+     }
+
+Omitting a unit-level ``"provider"`` key falls through the above fallbacks
+in order.  Existing flowsheets that do not declare a ``providers`` block are
+unaffected — CoolProp remains the automatic default.
 """
 
 from .base import AbstractProvider

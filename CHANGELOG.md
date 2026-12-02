@@ -29,7 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FESTIM provider no longer records meaningless OpenMC-style placeholders (`nuclear_data_version`, `keff`) in its run diagnostics.
 
 
-## [0.7.6] - 2026-11-25
+
+## [0.7.8] - 2026-12-02
+
+### Fixed
+- Provider default fallback: when `providers` block declares `coolprop` but `default_provider` is not set, CoolProp is now used as the automatic default (fixes `ValueError: Unit 'None' omits 'provider'` at runtime).
+- Provider validation warning: `pf plan` and `pf validate` now log a warning when `coolprop` is declared in `providers` without `default_provider`, guiding users on the fallback behavior.
+- Updated provider documentation in `providers/__init__.py` to clearly describe the four fallback scenarios.
+
+## [0.7.6] - 2026-11-25## [0.7.6] - 2026-11-25
 
 ### Fixed
 - **Hydraulic solver noise:** `least_squares` no longer disables `xtol`/`gtol`, which made SciPy warn and keep iterating past an already-converged solution — triggering an internal divide-by-zero warning and thousands of extra evaluations per solve. Hydraulic solves now terminate on the scaled gradient.
