@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.8] - 2026-12-02
 
 ### Added
 - Tungsten TDS intent-vs-`festim_overrides` sweep benchmark: a test-only, in-memory parameter sweep over `flowsheets/festim/tds_tungsten.json` that varies physical intent (trap density, detrapping energy) alongside `festim_overrides` numerical parameters (mesh resolution, time-step controls, solver tolerances) and a version-gated block that must be skipped. Each point asserts the built FESTIM model, isolated manifest metadata (pinned/resolved versions, `effective_settings`), and relative TDS sensitivity via a documented deterministic surrogate observable (test-only, not a physical desorption model).
