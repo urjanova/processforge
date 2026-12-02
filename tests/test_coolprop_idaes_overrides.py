@@ -20,6 +20,14 @@ of a container ``/health`` endpoint.  The tests pin the explicit contract:
   (``flowsheets/idaes/hydraulic-chain-mixed-overrides.json``) runs end-to-end
   and its manifest records pinned/resolved versions and the effective
   settings for each provider used in the run.
+* **Parameter sweep** — an in-memory sweep over the same mixed flowsheet
+  varies experiment intent (feed temperature, mixture fractions, pump
+  ``delta_p``) alongside version-scoped ``idaes_overrides`` /
+  ``coolprop_overrides`` patches and a version-gated skip.  Each point
+  asserts the persisted stream observables, isolated manifest metadata
+  (pinned/resolved versions for both providers, effective configuration,
+  audit trail), and cross-point isolation — no per-point flowsheet files
+  are written.
 """
 from __future__ import annotations
 
@@ -545,3 +553,365 @@ def test_mixed_flowsheet_re_run_without_overrides_uses_declared_intent(
     for block in list(eff["providers"].values()) + list(eff["units"].values()):
         assert not any(ec.is_override_key(k) for k in block)
     assert manifest["provenance"]["applied_overrides"] == []
+
+
+# ---------------------------------------------------------------------------
+# End-to-end: mixed CoolProp/IDAES in-memory parameter sweep
+# ---------------------------------------------------------------------------
+
+
+def _stream_observables(result) -> dict:
+    """Extract scalar stream observables from a run's persisted Zarr store.
+
+    Returns ``{stream_name: {field: float}}`` for the deterministic hydraulic
+    observables (``P``, ``T``, component fractions, ``flowrate``).  This is
+    the documented read path (the same one ``pf runs`` uses) — the mixed
+    hydraulic chain records no ``EngineOutput`` per unit, so the Zarr stream
+    summary is the observable surface.
+    """
+    from processforge.result import summarize_zarr_store
+
+    zarr_path = next(Path(result.archive_path).rglob("results.zarr"))
+    summary = summarize_zarr_store(str(zarr_path))
+    observables: dict = {}
+    for stream_name, stream in summary["streams"].items():
+        fields = {}
+        for field_name, field in stream.get("fields", {}).items():
+            value = field.get("value")
+            if isinstance(value, (int, float)):
+                fields[field_name] = float(value)
+        observables[stream_name] = fields
+    return observables
+
+
+def test_mixed_hydraulic_parameter_sweep_intent_and_overrides(
+    tmp_path, monkeypatch
+):
+    """Mixed CoolProp/IDAES sweep exercising intent / overrides separation.
+
+    Mutates the shipped mixed hydraulic chain *in memory* across sweep
+    points (no per-point flowsheet files are written), varying:
+
+    * **experiment intent** — feed temperature, ``Water_Toluene_Mix``
+      fractions, and the pump-1 ``delta_p`` declared directly on the unit;
+    * **inline overrides** — the same ``delta_p`` expressed as a
+      version-scoped ``idaes_overrides`` patch on ``pump_1``, an efficiency
+      patch via ``coolprop_overrides`` on ``pump_2``, and a version-gated
+      block that must be skipped.
+
+    Each point proves, end-to-end:
+
+    * the run converged and the persisted stream observables respond to
+      intent and overrides exactly as the declared physics requires;
+    * the manifest records isolated metadata: pinned/resolved versions for
+      *both* providers, the merged effective configuration, and the
+      applied-override audit trail;
+    * an intent-only point and an override-only point that produce the same
+      effective configuration share a ``flowsheet_hash`` and identical
+      observables — the separation is purely declarative.
+    """
+    from processforge.runner import run_flowsheet
+
+    _install_fake_idaes(monkeypatch)
+    _stub_local_versions(monkeypatch)
+
+    base = _mixed_base()
+    # Baseline physics references (intent values from the flowsheet body).
+    BASE_FEED_T = 298.15
+    PUMP1_DELTA_P = 100000.0
+    PUMP2_EFFICIENCY = 0.8
+
+    # Snapshot the shipped flowsheet JSON inventory — proves the sweep
+    # mutates configs only in memory and never writes per-point files.
+    flowsheets_root = Path(__file__).resolve().parents[1] / "flowsheets"
+    before_flowsheet_files = {
+        str(p.relative_to(flowsheets_root))
+        for p in flowsheets_root.rglob("*.json")
+    }
+
+    sweep_points = [
+        {
+            "name": "baseline",
+            "mutate": lambda cfg: None,
+            "expect": {
+                "after_pump_1_P": 101325.0 + PUMP1_DELTA_P,
+                "after_pump_2_P": 293162.5,
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "hot_feed_intent",
+            "mutate": lambda cfg: cfg["streams"]["feed"].__setitem__(
+                "T", 350.0
+            ),
+            "expect": {
+                "after_pump_1_P": 101325.0 + PUMP1_DELTA_P,
+                "hotter_than_baseline": True,
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "rich_water_mix_intent",
+            "mutate": lambda cfg: (
+                cfg["material_mixes"]["Water_Toluene_Mix"]["components"][
+                    0
+                ].__setitem__("fraction", 0.9),
+                cfg["material_mixes"]["Water_Toluene_Mix"]["components"][
+                    1
+                ].__setitem__("fraction", 0.1),
+            ),
+            "expect": {
+                "after_pump_1_P": 101325.0 + PUMP1_DELTA_P,
+                "water_fraction": 0.9,
+                "toluene_fraction": 0.1,
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "pump1_intent_delta_p",
+            "mutate": lambda cfg: cfg["units"]["pump_1"].__setitem__(
+                "delta_p", 300000.0
+            ),
+            "expect": {
+                "after_pump_1_P": 101325.0 + 300000.0,
+                "effective_pump1_delta_p": 300000.0,
+                "overrides_applied": 0,
+            },
+        },
+        {
+            "name": "pump1_idaes_override",
+            "mutate": lambda cfg: cfg["units"]["pump_1"].__setitem__(
+                "idaes_overrides",
+                [
+                    {
+                        "values": {"delta_p": 300000.0},
+                        "versions": [">=2.0"],
+                    }
+                ],
+            ),
+            "expect": {
+                # Identical physics to the intent-only point: the override
+                # is a *declarative* alternative to editing the intent.
+                "after_pump_1_P": 101325.0 + 300000.0,
+                "effective_pump1_delta_p": 300000.0,
+                "overrides_applied": 1,
+                "override_values": {"delta_p": 300000.0},
+            },
+        },
+        {
+            "name": "pump2_coolprop_efficiency_override",
+            "mutate": lambda cfg: cfg["units"]["pump_2"].__setitem__(
+                "coolprop_overrides",
+                [
+                    {
+                        "values": {"efficiency": 0.6},
+                        "versions": [">=6.4"],
+                    }
+                ],
+            ),
+            "expect": {
+                # Lower efficiency → more lost work → hotter outlet
+                # (dT ∝ (1−η)/η, strictly decreasing in η).
+                "after_pump_1_P": 101325.0 + PUMP1_DELTA_P,
+                "hotter_pump2_than_baseline": True,
+                "effective_pump2_efficiency": 0.6,
+                "overrides_applied": 1,
+                "override_values": {"efficiency": 0.6},
+            },
+        },
+        {
+            "name": "version_gated_skip",
+            "mutate": lambda cfg: cfg["units"]["pump_2"].__setitem__(
+                "coolprop_overrides",
+                [
+                    {
+                        "values": {"efficiency": 0.6},
+                        "versions": [">=99.0"],
+                    }
+                ],
+            ),
+            "expect": {
+                # Gate does not match the resolved 7.2.0 — the effective
+                # configuration is byte-identical to the baseline.
+                "after_pump_1_P": 101325.0 + PUMP1_DELTA_P,
+                "after_pump_2_P": 293162.5,
+                "overrides_applied": 0,
+            },
+        },
+    ]
+
+    point_results = []  # (result, manifest, observables) per point
+    for i, point in enumerate(sweep_points):
+        sweep_dir = tmp_path / f"sweep_{i}"
+        monkeypatch.setenv("PROCESSFORGE_OUTPUT_DIR", str(sweep_dir))
+
+        config = copy.deepcopy(base)
+        config["providers"]["coolprop"]["engine_version"] = ">=6.4"
+        config["providers"]["idaes"]["engine_version"] = ">=2.0"
+        point["mutate"](config)
+
+        result = run_flowsheet(config, no_plot=True)
+        assert result.status == "converged", (
+            f"sweep point {point['name']} failed to converge"
+        )
+
+        manifest = json.loads(Path(result.manifest_path).read_text())
+        observables = _stream_observables(result)
+        point_results.append((result, manifest, observables))
+
+        exp = point["expect"]
+        pump1_out = observables["after_pump_1"]
+        pump2_out = observables["after_pump_2"]
+
+        # -- Physics: the effective intent/override reached the units. --
+        assert pump1_out["P"] == pytest.approx(exp["after_pump_1_P"]), (
+            f"{point['name']}: after_pump_1.P {pump1_out['P']} != "
+            f"{exp['after_pump_1_P']}"
+        )
+        if "after_pump_2_P" in exp:
+            assert pump2_out["P"] == pytest.approx(exp["after_pump_2_P"]), (
+                f"{point['name']}: after_pump_2.P {pump2_out['P']} != "
+                f"{exp['after_pump_2_P']}"
+            )
+        if exp.get("hotter_than_baseline"):
+            assert pump1_out["T"] > BASE_FEED_T + 0.001, (
+                f"{point['name']}: hot feed did not raise the outlet "
+                f"temperature ({pump1_out['T']})"
+            )
+        if "water_fraction" in exp:
+            assert pump1_out["Water"] == pytest.approx(
+                exp["water_fraction"]
+            ), f"{point['name']}: Water fraction not propagated"
+            assert pump1_out["Toluene"] == pytest.approx(
+                exp["toluene_fraction"]
+            ), f"{point['name']}: Toluene fraction not propagated"
+        if "effective_pump1_delta_p" in exp:
+            eff_unit = manifest["provenance"]["effective_config"]["units"][
+                "pump_1"
+            ]
+            assert eff_unit["delta_p"] == exp["effective_pump1_delta_p"], (
+                f"{point['name']}: effective pump_1 delta_p "
+                f"{eff_unit['delta_p']} != {exp['effective_pump1_delta_p']}"
+            )
+        if "effective_pump2_efficiency" in exp:
+            eff_unit = manifest["provenance"]["effective_config"]["units"][
+                "pump_2"
+            ]
+            assert eff_unit["efficiency"] == exp["effective_pump2_efficiency"]
+
+        # -- Run isolation: outputs live under this point's directory. --
+        sweep_dir_resolved = sweep_dir.resolve()
+        assert Path(result.archive_path).resolve().is_relative_to(
+            sweep_dir_resolved
+        ), f"{point['name']}: archive escaped {sweep_dir_resolved}"
+        assert Path(result.manifest_path).resolve().is_relative_to(
+            sweep_dir_resolved
+        ), f"{point['name']}: manifest escaped {sweep_dir_resolved}"
+
+        # -- Metadata: pinned/resolved versions for BOTH providers. --
+        prov = manifest["provenance"]
+        assert prov["engine_versions"]["providers"]["coolprop"] == {
+            "engine": "coolprop",
+            "pinned_version": ">=6.4",
+            "resolved_version": RESOLVED_COOLPROP,
+        }, f"{point['name']}: coolprop version metadata wrong"
+        assert prov["engine_versions"]["providers"]["idaes"] == {
+            "engine": "idaes",
+            "pinned_version": ">=2.0",
+            "resolved_version": RESOLVED_IDAES,
+        }, f"{point['name']}: idaes version metadata wrong"
+        assert prov["engine_versions"]["units"]["pump_1"]["engine"] == "idaes"
+        assert prov["engine_versions"]["units"]["pump_2"]["engine"] == "coolprop"
+
+        # -- Metadata: effective config carries intent, overrides merged. --
+        eff = prov["effective_config"]
+        assert eff["units"]["pump_1"]["delta_p"] == pytest.approx(
+            exp["after_pump_1_P"] - 101325.0
+        ), f"{point['name']}: effective pump_1 delta_p wrong"
+        assert eff["units"]["pump_2"]["efficiency"] == (
+            exp.get("effective_pump2_efficiency", PUMP2_EFFICIENCY)
+        )
+        for block in list(eff["providers"].values()) + list(
+            eff["units"].values()
+        ):
+            assert not any(ec.is_override_key(k) for k in block), (
+                f"{point['name']}: override control block leaked into the "
+                "effective configuration"
+            )
+
+        # -- Metadata: applied-override audit trail. --
+        applied = prov["applied_overrides"]
+        assert len(applied) == exp["overrides_applied"], (
+            f"{point['name']}: applied {len(applied)} overrides, "
+            f"expected {exp['overrides_applied']}"
+        )
+        if exp["overrides_applied"]:
+            record = applied[0]
+            assert record["source"] in ("idaes_overrides", "coolprop_overrides")
+            assert record["values"] == exp["override_values"]
+            assert record["scope"] == "unit"
+
+    # ------------------------------------------------------------------
+    # Sensitivity summary (relative, physics-aware assertions)
+    # ------------------------------------------------------------------
+    obs = [r[2] for r in point_results]
+    baseline_t1 = obs[0]["after_pump_1"]["T"]
+    baseline_t2 = obs[0]["after_pump_2"]["T"]
+
+    # Hot feed raises every downstream temperature.
+    assert obs[1]["after_pump_1"]["T"] > baseline_t1 + 50.0, (
+        "hot feed intent must raise the outlet temperature"
+    )
+    # Intent-only and override-only delta_p produce identical physics.
+    assert obs[4]["after_pump_1"]["P"] == obs[3]["after_pump_1"]["P"], (
+        "override-only and intent-only delta_p must be indistinguishable "
+        "in the physical output"
+    )
+    # Lower efficiency → hotter pump-2 outlet (dT ∝ (1−η)/η).
+    assert obs[5]["after_pump_2"]["T"] > baseline_t2, (
+        "efficiency override 0.8→0.6 must raise the pump-2 outlet "
+        f"temperature ({obs[5]['after_pump_2']['T']} vs {baseline_t2})"
+    )
+    # The version-gated skip is observationally identical to the baseline.
+    assert obs[6]["after_pump_2"]["T"] == pytest.approx(baseline_t2)
+    assert obs[6]["after_pump_1"]["P"] == pytest.approx(
+        obs[0]["after_pump_1"]["P"]
+    )
+
+    # ------------------------------------------------------------------
+    # Cross-point isolation (no leakage between deep-copied points)
+    # ------------------------------------------------------------------
+    run_ids = [r[0].run_id for r in point_results]
+    assert len(set(run_ids)) == len(run_ids), "run_ids leaked across points"
+
+    hashes = [r[0].flowsheet_hash for r in point_results]
+    # The version-gated skip leaves the effective config byte-identical to
+    # the baseline — exactly what proves the gate fired.
+    assert hashes[0] == hashes[6], (
+        "version-gated skip should produce the same effective config as "
+        "the baseline"
+    )
+    # An override-only point and the equivalent intent-only point produce
+    # the same *effective* configuration — the separation is declarative.
+    assert hashes[3] == hashes[4], (
+        "intent-only and override-only points with the same effective "
+        "values must share a flowsheet hash"
+    )
+    # Every genuinely distinct point has a distinct hash.
+    distinct = {hashes[i] for i in (0, 1, 2, 3, 5)}
+    assert len(distinct) == 5, f"flowsheet_hash leaked across points: {hashes}"
+
+    # Re-read the first point's manifest — later points did not mutate it.
+    p0 = point_results[0][1]["provenance"]["effective_config"]
+    assert p0["units"]["pump_1"]["delta_p"] == PUMP1_DELTA_P
+    assert p0["units"]["pump_2"]["efficiency"] == PUMP2_EFFICIENCY
+    assert p0["streams"]["feed"]["T"] == BASE_FEED_T
+
+    # No per-point flowsheet files were written to the shipped directory.
+    after_flowsheet_files = {
+        str(p.relative_to(flowsheets_root))
+        for p in flowsheets_root.rglob("*.json")
+    }
+    assert after_flowsheet_files == before_flowsheet_files, (
+        "sweep created new flowsheet files instead of mutating in memory"
+    )

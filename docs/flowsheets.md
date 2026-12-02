@@ -237,12 +237,18 @@ trail — see
 ### Provenance
 
 Every successful run records, in the manifest `provenance` and the Zarr
-`run_info` group:
+`run_info` group — for **every provider used in the run**, Docker-backed
+(OpenMC, FESTIM) and Python-backed (CoolProp, IDAES) alike:
 
 * `engine_versions.providers.<name>` and `engine_versions.units.<name>` with
-  `engine`, `pinned_version`, and `resolved_version`;
+  `engine`, `pinned_version`, and `resolved_version`.  Docker engines report
+  their version from the worker's `/health` endpoint; Python engines resolve
+  the installed distribution (`CoolProp`, `idaes-pse`) via `importlib.metadata`
+  with a module-attribute fallback;
 * `effective_config` — the simulation intent with applied overrides and
-  normalized pins (override control blocks stripped);
+  normalized pins (override control blocks stripped).  For Python-backed
+  hydraulic engines this is where the merged unit-block keys (e.g. an
+  `idaes_overrides`-patched `delta_p`) are visible;
 * `effective_settings` — per-unit, engine-owned summaries of the resolved
   mesh/time-stepping/solver settings actually used by the run. For FESTIM units
   this records the effective mesh (vertex count, bounds, spacing, segments),
@@ -252,13 +258,34 @@ Every successful run records, in the manifest `provenance` and the Zarr
   summary is also attached to the unit's `provenance.solver_settings` in the
   manifest, while pinned/resolved versions are recorded in `engine_versions`
   (and echoed in `diagnostics.festim`).
-  including its source block, target/version scopes, and values.
+  including its source block, target/version scopes, and values;
+* `applied_overrides` — the audit trail of every override entry that fired,
+  with its `scope`, `owner`, `source` block, `values`, `versions` and
+  `targets`.  An empty list means the run used pure declared intent.
 
 Failed FESTIM runs record the same metadata so the settings an attempt used
 are visible in forensics.
 
 Warm starts also compare `engine_versions` against the checkpoint so an engine
 upgrade is reported as drift rather than silently reused.
+
+#### Parameter sweeps without extra files
+
+Both sweep benchmarks (FESTIM TDS above, mixed CoolProp/IDAES below) follow
+the same pattern — reusable for any flowsheet:
+
+1. Parse the shipped flowsheet JSON once into a base dict.
+2. Per sweep point: `copy.deepcopy` the base, mutate the intent
+   (streams/units/materials) and/or attach an override block, and point
+   `PROCESSFORGE_OUTPUT_DIR` at a fresh per-point directory.
+3. Call `run_flowsheet(config, no_plot=True)` — the run is fully isolated:
+   distinct `run_id`, own archive/manifest, own provenance.
+4. Read back the point's manifest (`result.manifest_path`) and observables
+   (`summarize_zarr_store`) and assert on the effective configuration,
+   versions, audit trail, and physics.
+
+No per-point flowsheet files are ever written; the shipped `flowsheets/`
+directory is unchanged (the sweep tests assert this explicitly).
 
 ### TDS intent-vs-overrides sweep benchmark
 
@@ -297,6 +324,52 @@ The sweep asserts the peak rises with trap density and mesh refinement, falls
 with detrapping energy, and is **unchanged** by solver-/stepsize-only
 overrides — demonstrating that intent, overrides, and numerical settings are
 recorded and applied independently.
+
+### Mixed CoolProp / IDAES parameter-sweep benchmark
+
+`flowsheets/idaes/hydraulic-chain-mixed-overrides.json` carries the same
+benchmark pattern to the **Python-backed engines**: `pump_1` delegates to
+IDAES while `pump_2` and the remaining hydraulic units default to CoolProp.
+The test suite
+(`tests/test_coolprop_idaes_overrides.py::test_mixed_hydraulic_parameter_sweep_intent_and_overrides`)
+mutates the flowsheet *in memory* across seven sweep points — no per-point
+flowsheet files are written — varying both:
+
+* **experiment intent** — feed temperature, `Water_Toluene_Mix` component
+  fractions, and a pump `delta_p` declared directly on the unit block;
+* **inline overrides** — the same `delta_p` expressed as a version-scoped
+  `idaes_overrides` patch on `pump_1`, an efficiency patch via
+  `coolprop_overrides` on `pump_2`, and a version-gated block
+  (`versions: [">=99.0"]`) that must be skipped on the resolved runtime.
+
+Each sweep point runs end-to-end (`run_flowsheet`) and asserts:
+
+* the persisted stream observables (read from the run's Zarr store, the same
+  path `pf runs` uses) match the declared physics: outlet pressure tracks the
+  effective `delta_p`, a hot feed raises downstream temperatures, richer
+  Water fractions propagate into the stream record, and lower pump
+  efficiency raises the outlet temperature (`dT ∝ (1−η)/η`);
+* the manifest records isolated metadata: `pinned_version` / `resolved_version`
+  for **both** providers (`coolprop` via the `CoolProp` distribution, `idaes`
+  via `idaes-pse`), the merged `effective_config`, and the
+  `applied_overrides` audit trail;
+* outputs stay under that point's output directory and no run metadata leaks
+  between points (distinct `run_id`s; the shipped `flowsheets/` directory is
+  byte-identical before and after).
+
+Two structural assertions pin the *separation* itself:
+
+* the **intent-only** point (`pump_1.delta_p = 300000` on the unit block) and
+  the **override-only** point (`idaes_overrides` patching the same value)
+  produce identical observables *and* an identical `flowsheet_hash` — the
+  effective configuration is byte-identical, so intent and overrides are
+  interchangeable declarations of the same effective run;
+* the **version-gated skip** point is observationally identical to the
+  baseline and shares its `flowsheet_hash`, proving the gate fired.
+
+To run the sweep yourself without writing any files, deep-copy the parsed
+flowsheet dict per point, apply the mutation, and call `run_flowsheet` with a
+fresh `PROCESSFORGE_OUTPUT_DIR` — exactly what the test does.
 
 ### Worked example
 

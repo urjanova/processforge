@@ -44,6 +44,68 @@ pf export-fmu flowsheets/hydraulic-chain.json [--output-dir outputs/] [--backend
   - `latest_run` — plain-text pointer to the most recent run.
 - `outputs/<base>_divergence.json` — written when both direct and homotopy solves fail (on `pf apply`).
 
+### Version pins, inline overrides, and run metadata
+
+Declare an `engine_version` pin on a provider or unit to require a specific
+engine version; the run fails **before** any unit executes when the pin is not
+satisfied:
+
+```json
+"providers": {
+  "coolprop": { "type": "coolprop", "engine_version": ">=6.4" },
+  "idaes":    { "type": "idaes",    "engine_version": ">=2.0" }
+}
+```
+
+Docker engines (OpenMC, FESTIM) report their version from the worker's
+`/health` endpoint; Python engines (CoolProp, IDAES) resolve the installed
+distribution via `importlib.metadata` (`CoolProp`, `idaes-pse`).
+
+Engine-specific settings belong in inline override blocks — never in the
+intent sections. `overrides` is generic; `<engine>_overrides` is scoped to one
+engine (and must match the owner's engine):
+
+```json
+"providers": {
+  "idaes": {
+    "type": "idaes",
+    "idaes_overrides": [
+      { "values": { "package": "ideal_pure_thermo" }, "versions": [">=2.0"] }
+    ]
+  }
+},
+"units": {
+  "pump_1": {
+    "type": "Pump", "provider": "idaes", "delta_p": 100000.0,
+    "idaes_overrides": [
+      { "values": { "delta_p": 200000.0 }, "versions": [">=2.0"] }
+    ]
+  }
+}
+```
+
+Each run's manifest (`runs/<run_id>.json`) records, under `provenance`:
+
+- `engine_versions.providers.<name>` / `engine_versions.units.<name>` —
+  `engine`, `pinned_version`, `resolved_version`;
+- `effective_config` — the intent with applied overrides and normalised pins
+  (override control blocks stripped);
+- `effective_settings` — per-unit engine-owned summaries of the settings
+  actually used;
+- `applied_overrides` — the audit trail of every override that fired.
+
+```bash
+# Inspect the run metadata of the latest run
+python -c "import json,glob; p=sorted(glob.glob('outputs/*.pfarchive/runs/*.json'))[-1]; \
+print(json.dumps(json.load(open(p))['provenance']['engine_versions'], indent=2))"
+```
+
+The same pattern is used for **parameter sweeps**: deep-copy the parsed
+flowsheet per point, mutate it in memory, and point `PROCESSFORGE_OUTPUT_DIR`
+at a fresh directory — no per-point flowsheet files are written. See
+[docs/flowsheets.md](flowsheets.md#parameter-sweeps-without-extra-files) and
+the end-to-end sweep benchmarks (FESTIM TDS and mixed CoolProp/IDAES).
+
 ## Python API
 
 ### Low-level API

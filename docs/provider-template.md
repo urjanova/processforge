@@ -173,7 +173,114 @@ the container image under `processforge.api.serve`.
 3. The CLI side automatically uses `ContainerProviderClient`; no extra code is
 needed in `processforge.providers`.
 
-## 6. Error handling
+## 6. Inline overrides, version pins, and run metadata
+
+Every provider owns three optional hooks that make its engine pinnable and
+overridable.  Implement them explicitly — an engine with no contract rejects
+every override block with *"does not support inline overrides"* rather than
+silently ignoring it.
+
+### 6.1 `resolve_engine_version()` — report the installed/runtime version
+
+```python
+def resolve_engine_version(self) -> "str | None":
+    """Installed myengine version."""
+    from .engine_version import resolve_engine_version
+    return resolve_engine_version("myengine")
+```
+
+The mapping from engine name to installed distribution lives in
+`processforge/providers/engine_version.py` (`_ENGINE_DISTRIBUTIONS`) and is
+explicit — add your engine there so `importlib.metadata` resolves it:
+
+```python
+_ENGINE_DISTRIBUTIONS = {
+    ...
+    "myengine": "my-engine",        # exact PyPI distribution name
+}
+_ENGINE_MODULE_ATTRS = {
+    ...
+    "myengine": ("myengine", "__version__"),   # fallback when metadata is absent
+}
+```
+
+Containerized engines resolve their version from the worker's `/health`
+endpoint instead — no `resolve_engine_version()` implementation needed.
+
+### 6.2 `override_spec()` — declare the allowed override keys
+
+```python
+@classmethod
+def override_spec(cls):
+    """Inline override contract for myengine."""
+    from processforge.engine_config import OverrideSpec
+
+    return OverrideSpec(
+        engine="myengine",
+        provider_keys={"output_dir"},       # provider-scoped keys
+        unit_keys=set(),                    # unit-scoped keys (SolverUnit engines)
+        unit_model=MyEngineSetting,         # …or a Pydantic model (preferred)
+        unit_merge_target="solver_config",  # or "block" (see below)
+    )
+```
+
+* `provider_keys` — keys a provider-scoped `<engine>_overrides` entry may set.
+* `unit_keys` / `unit_model` — the unit-scoped allow-list.  `unit_model`
+  (a Pydantic model) is preferred: its field names form the allow-list *and*
+  the merged configuration is validated against it before the run starts.
+* `unit_merge_target` — **where** unit-scoped override values are merged:
+  * `"solver_config"` (default) — merge into `unit_block["solver_config"]`
+    and validate against `unit_model`.  This is the `SolverUnit` pattern
+    (OpenMC, FESTIM).
+  * `"block"` — merge into the **top-level unit-block keys**.  Use this for
+    hydraulic/stream-transforming units (Pump, Valve, Pipes, …) that store
+    their configuration as top-level keys rather than under `solver_config`
+    (the CoolProp/IDAES pattern).
+
+Unknown keys fail fast with an actionable error listing the allowed keys.
+
+### 6.3 `_resolve_and_check_pin()` — defence-in-depth pin check
+
+The runner validates pins before any unit executes.  Re-check them inside the
+provider so direct provider use is equally safe:
+
+```python
+def _resolve_and_check_pin(self, unit_pin: "str | None") -> "tuple[str | None, str | None]":
+    from processforge.engine_config import EngineConfigError
+    from .engine_version import version_matches
+
+    resolved = self.resolve_engine_version()
+    if unit_pin is not None and not version_matches(resolved, unit_pin):
+        raise EngineConfigError(
+            f"MyEngineProvider: version pin '{unit_pin}' is not satisfied by "
+            f"resolved version '{resolved or 'unknown'}'. Update the flowsheet "
+            "pin or install a matching myengine."
+        )
+    return unit_pin, resolved
+```
+
+### 6.4 Run metadata
+
+The framework records run provenance for **every** provider used in the run —
+`engine_versions` (pinned/resolved versions per provider and per unit),
+`effective_config` (intent + applied overrides, control blocks stripped),
+`effective_settings` (per-unit engine-owned summaries), and
+`applied_overrides` (the audit trail).
+
+SolverUnit engines additionally publish their own summary on the
+`EngineOutput`, which the runner lifts into `effective_settings`:
+
+```python
+diagnostics={"myengine": {"pinned_version": pin, "resolved_version": resolved,
+                          "effective_settings": settings}}
+provenance=OutputProvenance(provider_version=resolved or "",
+                            solver_settings=dict(settings))
+```
+
+See `docs/flowsheets.md` for the full provenance contract and the sweep
+benchmarks that assert it end-to-end.
+
+## 7. Error handling
 
 Use the provider exception hierarchy consistently:
 
@@ -195,7 +302,7 @@ except Exception as exc:
 Add engine-specific error signatures to `processforge.providers.errors` if
 `myengine` has recognizable failure modes.
 
-## 7. Testing tips
+## 8. Testing tips
 
 * Subclass tests should check that the provider subclasses `AbstractProvider`
   and implements `initialize`, `teardown`, etc. (see `tests/test_providers.py`).
@@ -204,8 +311,12 @@ Add engine-specific error signatures to `processforge.providers.errors` if
 * Test `validate_material` with valid, missing, and malformed inputs.
 * If you add error categories, add corresponding tests in
   `tests/test_provider_errors.py`.
+* If you add an override contract, test that a valid key is accepted, an
+  unknown key fails fast with the allowed-key list, a version-gated entry
+  applies/skips as expected, and that the control block is stripped from the
+  effective configuration.
 
-## 8. Minimal complete example
+## 9. Minimal complete example
 
 ```python
 """MyEngine provider — a minimal example."""
