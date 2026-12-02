@@ -1068,7 +1068,7 @@ def prepare_engine_config(
                 # block so the override is visible to ``_build_unit``.
                 for key, value in merged_values.items():
                     unit_block[key] = value
-            else:
+            elif spec.unit_merge_target == "solver_config":
                 # SolverUnit pattern (FESTIM/OpenMC): merge into
                 # ``solver_config`` and validate the merged result against
                 # the engine's unit model.
@@ -1083,6 +1083,11 @@ def prepare_engine_config(
                     set(merged_values),
                 )
                 unit_block["solver_config"] = merged_cfg
+            else:
+                raise EngineConfigError(
+                    f"Unit '{unit_name}': engine '{engine}' has unknown unit_merge_target "
+                    f"'{spec.unit_merge_target}' (expected 'solver_config' or 'block')."
+                )
 
     # ------------------------------------------------------------------
     # Phase F: strip control keys + normalise aliases.
