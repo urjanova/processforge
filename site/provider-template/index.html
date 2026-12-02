@@ -1,0 +1,1390 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://urjanova.github.io/processforge/provider-template/">
+      
+      
+      
+      
+        <link rel="prev" href="../provider-errors/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.4">
+    
+    
+      
+        <title>Provider Authoring Guide - Processforge</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Processforge" class="md-header__button md-logo" aria-label="Processforge" data-md-component="logo">
+      
+  <img src="../images/processforge-logo.svg" alt="Processforge">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Processforge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Provider Authoring Guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/urjanova/processforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Processforge" class="md-nav__button md-logo" aria-label="Processforge" data-md-component="logo">
+      
+  <img src="../images/processforge-logo.svg" alt="Processforge">
+
+    </a>
+    Processforge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/urjanova/processforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  10-Minute Start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Commands
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flowsheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Flowsheets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Units
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cae/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAE
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Providers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-docker-images/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-errors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Provider Run Errors
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Provider Authoring Guide
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Provider Authoring Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-choose-a-base-class" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Choose a base class
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Choose a base class">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#abstractprovider-the-minimal-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>AbstractProvider</code> — the minimal contract
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#basesimulationprovider-for-solverunit-engines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>BaseSimulationProvider</code> — for SolverUnit engines
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#basejacobianmixin-for-analytic-jacobian-contributions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>BaseJacobianMixin</code> — for analytic Jacobian contributions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-register-the-provider-in-the-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Register the provider in the catalog
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-implement-validate_material-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Implement <code>validate_material</code> (optional)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-add-simulation-types-solverunit-engines-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Add simulation types (SolverUnit engines only)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-containerized-vs-in-process-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Containerized vs in-process checklist
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-inline-overrides-version-pins-and-run-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Inline overrides, version pins, and run metadata
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Inline overrides, version pins, and run metadata">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-resolve_engine_version-report-the-installedruntime-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.1 <code>resolve_engine_version()</code> — report the installed/runtime version
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-override_spec-declare-the-allowed-override-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.2 <code>override_spec()</code> — declare the allowed override keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#63-_resolve_and_check_pin-defence-in-depth-pin-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.3 <code>_resolve_and_check_pin()</code> — defence-in-depth pin check
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#64-run-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.4 Run metadata
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-error-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Error handling
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-testing-tips" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. Testing tips
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-minimal-complete-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. Minimal complete example
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-choose-a-base-class" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Choose a base class
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Choose a base class">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#abstractprovider-the-minimal-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>AbstractProvider</code> — the minimal contract
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#basesimulationprovider-for-solverunit-engines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>BaseSimulationProvider</code> — for SolverUnit engines
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#basejacobianmixin-for-analytic-jacobian-contributions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>BaseJacobianMixin</code> — for analytic Jacobian contributions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-register-the-provider-in-the-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Register the provider in the catalog
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-implement-validate_material-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Implement <code>validate_material</code> (optional)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-add-simulation-types-solverunit-engines-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Add simulation types (SolverUnit engines only)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-containerized-vs-in-process-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Containerized vs in-process checklist
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-inline-overrides-version-pins-and-run-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Inline overrides, version pins, and run metadata
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Inline overrides, version pins, and run metadata">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-resolve_engine_version-report-the-installedruntime-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.1 <code>resolve_engine_version()</code> — report the installed/runtime version
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-override_spec-declare-the-allowed-override-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.2 <code>override_spec()</code> — declare the allowed override keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#63-_resolve_and_check_pin-defence-in-depth-pin-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.3 <code>_resolve_and_check_pin()</code> — defence-in-depth pin check
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#64-run-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6.4 Run metadata
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-error-handling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        7. Error handling
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-testing-tips" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        8. Testing tips
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-minimal-complete-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        9. Minimal complete example
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="provider-authoring-guide">Provider Authoring Guide</h1>
+<p>This guide shows how to add a new calculation-engine provider to Processforge.
+Providers bridge flowsheet stream/unit declarations to a backend library or
+service (CoolProp, Cantera, OpenMC, FESTIM, …).</p>
+<h2 id="1-choose-a-base-class">1. Choose a base class</h2>
+<h3 id="abstractprovider-the-minimal-contract"><code>AbstractProvider</code> — the minimal contract</h3>
+<p>Use this when your provider supplies thermodynamic properties and/or unit-level
+calculations that plug into the sequential-modular (SM) flowsheet loop.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># processforge/providers/myengine_provider.py</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractProvider</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_provider</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MyEngineProvider</span><span class="p">(</span><span class="n">AbstractProvider</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider_config</span><span class="p">,</span> <span class="n">flowsheet_config</span><span class="p">):</span>
+        <span class="c1"># Load mechanisms, validate config, open files, etc.</span>
+        <span class="k">pass</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_thermo_properties</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stream</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="c1"># Return {"H": J/mol, "Cp": J/(mol·K), "K_values": {comp: K}}</span>
+        <span class="k">pass</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_unit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">unit_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">inlet</span><span class="p">:</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="c1"># Return an outlet stream dict, or None to fall through to default logic.</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">teardown</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">pass</span>
+
+<span class="n">register_provider</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="n">MyEngineProvider</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="basesimulationprovider-for-solverunit-engines"><code>BaseSimulationProvider</code> — for SolverUnit engines</h3>
+<p>Use this when your provider runs standalone simulations triggered by a
+<code>SolverUnit</code> (like OpenMC or FESTIM).  It provides default stubs for
+<code>get_thermo_properties</code>, <code>compute_unit</code>, and <code>teardown</code>, plus a writable
+run-directory helper.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.base_simulation_provider</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseSimulationProvider</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProviderNotAvailableError</span><span class="p">,</span> <span class="n">classify_run_error</span><span class="p">,</span> <span class="n">make_failed_output</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_provider</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">EngineOutput</span><span class="p">,</span> <span class="n">OutputProvenance</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MyEngineProvider</span><span class="p">(</span><span class="n">BaseSimulationProvider</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider_config</span><span class="p">,</span> <span class="n">flowsheet_config</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">import</span><span class="w"> </span><span class="nn">myengine</span>
+        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ProviderNotAvailableError</span><span class="p">(</span><span class="s2">"myengine is not installed"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_provider_output_dir</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expand_output_dir</span><span class="p">(</span><span class="n">provider_config</span><span class="o">.</span><span class="n">output_dir</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_materials</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">flowsheet_config</span><span class="o">.</span><span class="n">materials</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_initialized</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">run_simulation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">unit_config</span><span class="p">,</span> <span class="n">inlet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EngineOutput</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_initialized</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"MyEngineProvider has not been initialized"</span><span class="p">)</span>
+        <span class="n">run_dir</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_run_dir</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="o">...</span>  <span class="c1"># run the engine</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">err</span> <span class="o">=</span> <span class="n">classify_run_error</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">make_failed_output</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="n">unit_config</span><span class="o">.</span><span class="n">sim_type</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">EngineOutput</span><span class="p">(</span>
+            <span class="n">status</span><span class="o">=</span><span class="s2">"completed"</span><span class="p">,</span>
+            <span class="n">engine</span><span class="o">=</span><span class="s2">"myengine"</span><span class="p">,</span>
+            <span class="n">sim_type</span><span class="o">=</span><span class="n">unit_config</span><span class="o">.</span><span class="n">sim_type</span><span class="p">,</span>
+            <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">],</span>
+            <span class="n">artifacts</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">],</span>
+            <span class="n">diagnostics</span><span class="o">=</span><span class="p">{</span><span class="s2">"run_dir"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)},</span>
+            <span class="n">provenance</span><span class="o">=</span><span class="n">OutputProvenance</span><span class="p">(),</span>
+            <span class="n">run_dir</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">run_dir</span><span class="p">),</span>
+        <span class="p">)</span>
+
+<span class="n">register_provider</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="n">MyEngineProvider</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="basejacobianmixin-for-analytic-jacobian-contributions"><code>BaseJacobianMixin</code> — for analytic Jacobian contributions</h3>
+<p>If your engine can provide cheap analytic or semi-analytic Jacobian blocks for
+certain unit types, mix this in alongside <code>AbstractProvider</code> or
+<code>BaseSimulationProvider</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.base_jacobian_mixin</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseJacobianMixin</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MyEngineProvider</span><span class="p">(</span><span class="n">AbstractProvider</span><span class="p">,</span> <span class="n">MyEngineJacobianMixin</span><span class="p">):</span>
+    <span class="o">...</span>
+</code></pre></div>
+<p><code>BaseJacobianMixin.compute_jacobian_block</code> returns <code>[]</code> by default, which tells
+the caller to fall back to global finite differences for that unit.  Override it
+for specific <code>unit_type</code> values.  See <code>CanteraJacobianMixin</code> for an example.</p>
+<h2 id="2-register-the-provider-in-the-catalog">2. Register the provider in the catalog</h2>
+<p>Add a <code>ProviderCatalogEntry</code> to <code>processforge.providers.registry._PROVIDER_CATALOG</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="s2">"myengine"</span><span class="p">:</span> <span class="n">ProviderCatalogEntry</span><span class="p">(</span>
+    <span class="n">module</span><span class="o">=</span><span class="s2">"processforge.providers.myengine_provider"</span><span class="p">,</span>
+    <span class="n">class_name</span><span class="o">=</span><span class="s2">"MyEngineProvider"</span><span class="p">,</span>
+    <span class="n">optional_dep</span><span class="o">=</span><span class="s2">"myengine"</span><span class="p">,</span>  <span class="c1"># pip extras name, or None</span>
+    <span class="n">description</span><span class="o">=</span><span class="s2">"My custom engine provider"</span><span class="p">,</span>
+    <span class="n">docker_image</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>        <span class="c1"># or a container image for containerized providers</span>
+    <span class="n">default_port</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>        <span class="c1"># or the container's default API port</span>
+<span class="p">),</span>
+</code></pre></div>
+<p>If <code>optional_dep</code> is set, users install it with <code>pip install "processforge[myengine]"</code>.</p>
+<h2 id="3-implement-validate_material-optional">3. Implement <code>validate_material</code> (optional)</h2>
+<p>If your provider has provider-specific material rules, override the classmethod:</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@classmethod</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_material</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">mat_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">mat_def</span><span class="p">,</span> <span class="n">unit_cfg</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">errors</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">mat_def</span><span class="o">.</span><span class="n">extra</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"my_required_field"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mat_def</span><span class="o">.</span><span class="n">extra</span><span class="p">:</span>
+        <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Material '</span><span class="si">{</span><span class="n">mat_name</span><span class="si">}</span><span class="s2">' is missing 'extra.my_required_field'."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">errors</span>
+</code></pre></div>
+<p>Return an empty list when the material is valid.  These errors are surfaced
+by <code>pf validate</code> / <code>pf plan</code>.</p>
+<h2 id="4-add-simulation-types-solverunit-engines-only">4. Add simulation types (SolverUnit engines only)</h2>
+<p>For engine providers with multiple <code>sim_type</code> values, define strategies:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers._sim_strategy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimStrategy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.myengine.strategies</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">MyEngineSimStrategy</span><span class="p">,</span>
+    <span class="n">register_myengine_sim_type</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SteadyState</span><span class="p">(</span><span class="n">MyEngineSimStrategy</span><span class="p">):</span>
+    <span class="n">sim_type</span> <span class="o">=</span> <span class="s2">"steady_state"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">myengine</span><span class="p">,</span> <span class="n">solver_cfg</span><span class="p">,</span> <span class="n">geometry_cfg</span><span class="p">,</span> <span class="n">materials_map</span><span class="p">,</span> <span class="n">helpers</span><span class="p">):</span>
+        <span class="o">...</span>
+        <span class="k">return</span> <span class="n">model_objects</span>
+
+<span class="n">register_myengine_sim_type</span><span class="p">(</span><span class="s2">"steady_state"</span><span class="p">,</span> <span class="n">SteadyState</span><span class="p">)</span>
+</code></pre></div>
+<p>Reuse the shared registry via <code>processforge.providers._sim_strategy</code> so the
+provider dispatch is consistent with OpenMC/FESTIM.</p>
+<h2 id="5-containerized-vs-in-process-checklist">5. Containerized vs in-process checklist</h2>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>In-process provider</th>
+<th>Containerized provider</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend import</td>
+<td>In <code>initialize()</code></td>
+<td>Only inside the container</td>
+</tr>
+<tr>
+<td>CLI side</td>
+<td>Provider class itself</td>
+<td><code>ContainerProviderClient</code></td>
+</tr>
+<tr>
+<td>HTTP contract</td>
+<td>N/A</td>
+<td><code>POST /run</code>, <code>GET /health</code></td>
+</tr>
+<tr>
+<td><code>run_simulation</code></td>
+<td>Runs engine directly</td>
+<td>Runs in container; CLI client receives <code>EngineOutput</code></td>
+</tr>
+<tr>
+<td><code>output_dir</code></td>
+<td>Resolved locally</td>
+<td>Resolved by container server</td>
+</tr>
+</tbody>
+</table>
+<p>For a containerized provider:</p>
+<ol>
+<li>Implement the provider class (subclassing <code>BaseSimulationProvider</code>) inside the
+the container image under <code>processforge.api.serve</code>.</li>
+<li>Add <code>docker_image</code> and <code>default_port</code> to the catalog entry.</li>
+<li>The CLI side automatically uses <code>ContainerProviderClient</code>; no extra code is
+needed in <code>processforge.providers</code>.</li>
+</ol>
+<h2 id="6-inline-overrides-version-pins-and-run-metadata">6. Inline overrides, version pins, and run metadata</h2>
+<p>Every provider owns three optional hooks that make its engine pinnable and
+overridable.  Implement them explicitly — an engine with no contract rejects
+every override block with <em>"does not support inline overrides"</em> rather than
+silently ignoring it.</p>
+<h3 id="61-resolve_engine_version-report-the-installedruntime-version">6.1 <code>resolve_engine_version()</code> — report the installed/runtime version</h3>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">resolve_engine_version</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"str | None"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Installed myengine version."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.engine_version</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_engine_version</span>
+    <span class="k">return</span> <span class="n">resolve_engine_version</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">)</span>
+</code></pre></div>
+<p>The mapping from engine name to installed distribution lives in
+<code>processforge/providers/engine_version.py</code> (<code>_ENGINE_DISTRIBUTIONS</code>) and is
+explicit — add your engine there so <code>importlib.metadata</code> resolves it:</p>
+<div class="highlight"><pre><span></span><code><span class="n">_ENGINE_DISTRIBUTIONS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="o">...</span>
+    <span class="s2">"myengine"</span><span class="p">:</span> <span class="s2">"my-engine"</span><span class="p">,</span>        <span class="c1"># exact PyPI distribution name</span>
+<span class="p">}</span>
+<span class="n">_ENGINE_MODULE_ATTRS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="o">...</span>
+    <span class="s2">"myengine"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="s2">"__version__"</span><span class="p">),</span>   <span class="c1"># fallback when metadata is absent</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Containerized engines resolve their version from the worker's <code>/health</code>
+endpoint instead — no <code>resolve_engine_version()</code> implementation needed.</p>
+<h3 id="62-override_spec-declare-the-allowed-override-keys">6.2 <code>override_spec()</code> — declare the allowed override keys</h3>
+<div class="highlight"><pre><span></span><code><span class="nd">@classmethod</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">override_spec</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Inline override contract for myengine."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">processforge.engine_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">OverrideSpec</span>
+
+    <span class="k">return</span> <span class="n">OverrideSpec</span><span class="p">(</span>
+        <span class="n">engine</span><span class="o">=</span><span class="s2">"myengine"</span><span class="p">,</span>
+        <span class="n">provider_keys</span><span class="o">=</span><span class="p">{</span><span class="s2">"output_dir"</span><span class="p">},</span>       <span class="c1"># provider-scoped keys</span>
+        <span class="n">unit_keys</span><span class="o">=</span><span class="nb">set</span><span class="p">(),</span>                    <span class="c1"># unit-scoped keys (SolverUnit engines)</span>
+        <span class="n">unit_model</span><span class="o">=</span><span class="n">MyEngineSetting</span><span class="p">,</span>         <span class="c1"># …or a Pydantic model (preferred)</span>
+        <span class="n">unit_merge_target</span><span class="o">=</span><span class="s2">"solver_config"</span><span class="p">,</span>  <span class="c1"># or "block" (see below)</span>
+    <span class="p">)</span>
+</code></pre></div>
+<ul>
+<li><code>provider_keys</code> — keys a provider-scoped <code>&lt;engine&gt;_overrides</code> entry may set.</li>
+<li><code>unit_keys</code> / <code>unit_model</code> — the unit-scoped allow-list.  <code>unit_model</code>
+  (a Pydantic model) is preferred: its field names form the allow-list <em>and</em>
+  the merged configuration is validated against it before the run starts.</li>
+<li><code>unit_merge_target</code> — <strong>where</strong> unit-scoped override values are merged:</li>
+<li><code>"solver_config"</code> (default) — merge into <code>unit_block["solver_config"]</code>
+    and validate against <code>unit_model</code>.  This is the <code>SolverUnit</code> pattern
+    (OpenMC, FESTIM).</li>
+<li><code>"block"</code> — merge into the <strong>top-level unit-block keys</strong>.  Use this for
+    hydraulic/stream-transforming units (Pump, Valve, Pipes, …) that store
+    their configuration as top-level keys rather than under <code>solver_config</code>
+    (the CoolProp/IDAES pattern).</li>
+</ul>
+<p>Unknown keys fail fast with an actionable error listing the allowed keys.</p>
+<h3 id="63-_resolve_and_check_pin-defence-in-depth-pin-check">6.3 <code>_resolve_and_check_pin()</code> — defence-in-depth pin check</h3>
+<p>The runner validates pins before any unit executes.  Re-check them inside the
+provider so direct provider use is equally safe:</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_resolve_and_check_pin</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">unit_pin</span><span class="p">:</span> <span class="s2">"str | None"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"tuple[str | None, str | None]"</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">processforge.engine_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">EngineConfigError</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.engine_version</span><span class="w"> </span><span class="kn">import</span> <span class="n">version_matches</span>
+
+    <span class="n">resolved</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">resolve_engine_version</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">unit_pin</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">version_matches</span><span class="p">(</span><span class="n">resolved</span><span class="p">,</span> <span class="n">unit_pin</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">EngineConfigError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"MyEngineProvider: version pin '</span><span class="si">{</span><span class="n">unit_pin</span><span class="si">}</span><span class="s2">' is not satisfied by "</span>
+            <span class="sa">f</span><span class="s2">"resolved version '</span><span class="si">{</span><span class="n">resolved</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'unknown'</span><span class="si">}</span><span class="s2">'. Update the flowsheet "</span>
+            <span class="s2">"pin or install a matching myengine."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">unit_pin</span><span class="p">,</span> <span class="n">resolved</span>
+</code></pre></div>
+<h3 id="64-run-metadata">6.4 Run metadata</h3>
+<p>The framework records run provenance for <strong>every</strong> provider used in the run —
+<code>engine_versions</code> (pinned/resolved versions per provider and per unit),
+<code>effective_config</code> (intent + applied overrides, control blocks stripped),
+<code>effective_settings</code> (per-unit engine-owned summaries), and
+<code>applied_overrides</code> (the audit trail).</p>
+<p>SolverUnit engines additionally publish their own summary on the
+<code>EngineOutput</code>, which the runner lifts into <code>effective_settings</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">diagnostics</span><span class="o">=</span><span class="p">{</span><span class="s2">"myengine"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"pinned_version"</span><span class="p">:</span> <span class="n">pin</span><span class="p">,</span> <span class="s2">"resolved_version"</span><span class="p">:</span> <span class="n">resolved</span><span class="p">,</span>
+                          <span class="s2">"effective_settings"</span><span class="p">:</span> <span class="n">settings</span><span class="p">}}</span>
+<span class="n">provenance</span><span class="o">=</span><span class="n">OutputProvenance</span><span class="p">(</span><span class="n">provider_version</span><span class="o">=</span><span class="n">resolved</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                            <span class="n">solver_settings</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">settings</span><span class="p">))</span>
+</code></pre></div>
+<p>See <code>docs/flowsheets.md</code> for the full provenance contract and the sweep
+benchmarks that assert it end-to-end.</p>
+<h2 id="7-error-handling">7. Error handling</h2>
+<p>Use the provider exception hierarchy consistently:</p>
+<ul>
+<li><code>ProviderNotAvailableError</code> — backend is missing or container is unreachable.</li>
+<li><code>ProviderRuntimeError</code> — engine crashed during a run.</li>
+<li><code>ProviderValidationError</code> — material/unit config is invalid for this provider.</li>
+<li><code>ProviderConfigError</code> — the <code>provider_config</code> block itself is invalid.</li>
+</ul>
+<p>For SolverUnit runs, catch engine exceptions and return a classified result:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">classify_run_error</span><span class="p">,</span> <span class="n">make_failed_output</span>
+
+<span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="n">err</span> <span class="o">=</span> <span class="n">classify_run_error</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">make_failed_output</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="n">sim_type</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+</code></pre></div>
+<p>Add engine-specific error signatures to <code>processforge.providers.errors</code> if
+<code>myengine</code> has recognizable failure modes.</p>
+<h2 id="8-testing-tips">8. Testing tips</h2>
+<ul>
+<li>Subclass tests should check that the provider subclasses <code>AbstractProvider</code>
+  and implements <code>initialize</code>, <code>teardown</code>, etc. (see <code>tests/test_providers.py</code>).</li>
+<li>Use fake modules / monkeypatching to test strategy <code>build()</code> methods without
+  installing heavy optional dependencies.</li>
+<li>Test <code>validate_material</code> with valid, missing, and malformed inputs.</li>
+<li>If you add error categories, add corresponding tests in
+  <code>tests/test_provider_errors.py</code>.</li>
+<li>If you add an override contract, test that a valid key is accepted, an
+  unknown key fails fast with the allowed-key list, a version-gated entry
+  applies/skips as expected, and that the control block is stripped from the
+  effective configuration.</li>
+</ul>
+<h2 id="9-minimal-complete-example">9. Minimal complete example</h2>
+<div class="highlight"><pre><span></span><code><span class="sd">"""MyEngine provider — a minimal example."""</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractProvider</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProviderNotAvailableError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">processforge.providers.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_provider</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MyEngineProvider</span><span class="p">(</span><span class="n">AbstractProvider</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">provider_config</span><span class="p">,</span> <span class="n">flowsheet_config</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">import</span><span class="w"> </span><span class="nn">myengine</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="n">myengine</span>
+        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ProviderNotAvailableError</span><span class="p">(</span>
+                <span class="s2">"myengine is not installed. Install with: pip install 'processforge[myengine]'"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_thermo_properties</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stream</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="n">T</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">z</span> <span class="o">=</span> <span class="n">stream</span><span class="p">[</span><span class="s2">"T"</span><span class="p">],</span> <span class="n">stream</span><span class="p">[</span><span class="s2">"P"</span><span class="p">],</span> <span class="n">stream</span><span class="p">[</span><span class="s2">"z"</span><span class="p">]</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"H"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">enthalpy</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">P</span><span class="p">),</span>
+            <span class="s2">"Cp"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">cp</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">P</span><span class="p">),</span>
+            <span class="s2">"K_values"</span><span class="p">:</span> <span class="p">{</span><span class="n">c</span><span class="p">:</span> <span class="mf">1.0</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">z</span><span class="p">},</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_unit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">unit_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">inlet</span><span class="p">:</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="c1"># MyEngine does not intercept unit calculations.</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">teardown</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="kc">None</span>
+
+
+<span class="n">register_provider</span><span class="p">(</span><span class="s2">"myengine"</span><span class="p">,</span> <span class="n">MyEngineProvider</span><span class="p">)</span>
+</code></pre></div>
+<p>Add the corresponding config model to <code>processforge.types</code> and the provider
+catalog entry, and the new backend is available in flowsheets.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","navigation.sections","search.suggest"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>

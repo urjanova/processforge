@@ -1,0 +1,1605 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://urjanova.github.io/processforge/units/">
+      
+      
+      
+      
+        <link rel="prev" href="../flowsheets/">
+      
+      
+        <link rel="next" href="../cae/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.4">
+    
+    
+      
+        <title>Units - Processforge</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Processforge" class="md-header__button md-logo" aria-label="Processforge" data-md-component="logo">
+      
+  <img src="../images/processforge-logo.svg" alt="Processforge">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Processforge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Units
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/urjanova/processforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Processforge" class="md-nav__button md-logo" aria-label="Processforge" data-md-component="logo">
+      
+  <img src="../images/processforge-logo.svg" alt="Processforge">
+
+    </a>
+    Processforge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/urjanova/processforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  10-Minute Start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Commands
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flowsheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Flowsheets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Units
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Units
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#property-vectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Property vectors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unit-operation-properties" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Unit operation properties
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unit operation properties">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pump" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pump
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#valve" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Valve
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#strainer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Strainer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pipes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pipes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tank" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tank
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flash" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Flash
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#heater-cstr-and-pfr" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Heater, CSTR and PFR
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hydraulic-network-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hydraulic network mode
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hydraulic network mode">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#enabling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Enabling
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Examples
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#default-sm-units-no-provider-declared" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Default SM units (no provider declared)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hydraulic-mode-closed-loop-water-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hydraulic mode: closed-loop water system
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-unit-specifying-to-the-idaes-provider" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A unit specifying to the IDAES provider
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cae/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAE
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Providers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-docker-images/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-errors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Provider Run Errors
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-template/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Provider Authoring Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#property-vectors" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Property vectors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unit-operation-properties" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Unit operation properties
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unit operation properties">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pump" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pump
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#valve" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Valve
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#strainer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Strainer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pipes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pipes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tank" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tank
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flash" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Flash
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#heater-cstr-and-pfr" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Heater, CSTR and PFR
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hydraulic-network-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hydraulic network mode
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hydraulic network mode">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#enabling" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Enabling
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Examples
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#default-sm-units-no-provider-declared" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Default SM units (no provider declared)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hydraulic-mode-closed-loop-water-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Hydraulic mode: closed-loop water system
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-unit-specifying-to-the-idaes-provider" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A unit specifying to the IDAES provider
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="unit-operations-reference">Unit Operations Reference</h1>
+<p>New to Processforge? Start with the <a href="../quickstart/">10-Minute Start</a>. This page is a reference for every unit type that can appear in a flowsheet's <code>units</code> block, with the configurable <strong>properties</strong> — and which properties are computed by the <strong>built-in (SM)</strong> logic versus the <strong>IDAES provider</strong> when a unit declares <code>"provider": "idaes"</code>.</p>
+<p>A <strong>Hydraulic network mode</strong> is also available — when enabled in <code>simulation.hydraulics</code>, the native SciPy solver determines all stream pressures and element flows simultaneously using physically consistent pressure–flow laws instead of the legacy fixed-value treatment.</p>
+<h2 id="property-vectors">Property vectors</h2>
+<p>Processforge deliberately keeps <strong>one unit type name with two property vectors</strong>:</p>
+<ul>
+<li><strong>Built-in (SM)</strong> — the default sequential-modular models in
+  <code>processforge.units</code>. These units read and compute properties using
+  water-like assumptions (ρ = 1000 kg/m³, Cp = 4180 J/kg·K, MW = 0.018 kg/mol)
+  unless a thermodynamic provider is attached.</li>
+<li><strong>IDAES (provider)</strong> — when a unit sets <code>"provider": "idaes"</code>, the IDAES
+  provider intercepts the same unit types and can compute some of them with
+  IDAES steady-state models. IDAES currently supports a core set of properties
+  out of the box; more robust property support will be added later.</li>
+<li><strong>Hydraulic network mode</strong> — opt-in via <code>simulation.hydraulics.enabled: true</code>.
+  A native nonlinear solver (<code>scipy.optimize.least_squares</code>) solves stream
+  pressures and element flows each timestep using industry-standard laws:
+  IDAES valve law, Hagen–Poiseuille / Darcy–Weisbach pipes, EPANET pump curves,
+  and linear design-point resistances for strainers.</li>
+</ul>
+<p>Every unit type accepts the same shared keys regardless of vector:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>str</td>
+<td>Unique unit name.</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>str</td>
+<td>Unit type — see the tables below.</td>
+</tr>
+<tr>
+<td><code>in</code></td>
+<td>str | [str]</td>
+<td>Inlet stream name(s).</td>
+</tr>
+<tr>
+<td><code>out</code></td>
+<td>str | [str]</td>
+<td>Outlet stream name(s).</td>
+</tr>
+<tr>
+<td><code>provider</code></td>
+<td>str</td>
+<td><em>Optional.</em> Provider to delegate to (e.g. <code>"idaes"</code>).</td>
+</tr>
+<tr>
+<td><code>material</code></td>
+<td>int</td>
+<td><em>Optional.</em> Material <code>id</code> the unit is made of.</td>
+</tr>
+</tbody>
+</table>
+<p>Stream state uses: <code>T</code> in K, <code>P</code> in Pa, <code>flowrate</code> in mol/s, <code>z</code> a
+mole-fraction dict. The built-in models assume water-like properties (ρ = 1000
+kg/m³, Cp = 4180 J/kg·K, MW = 0.018 kg/mol) unless a thermodynamic provider is
+attached.</p>
+<h2 id="unit-operation-properties">Unit operation properties</h2>
+<p>The <strong>Built-in (SM)</strong> column indicates whether the default sequential-modular
+logic reads the key. The <strong>IDAES (provider)</strong> column indicates whether the
+IDAES provider understands the property out of the box. The <strong>Hydraulic</strong>
+column indicates whether the key is used by the pressure-driven network solver.</p>
+<p>Legend:
+- ✅ — property is read on this vector.
+- — — property is not modelled on this vector.
+- 🔽 — unit type falls through to the built-in logic.
+- ⚠️ — legacy property; ignored in hydraulic mode with a warning.</p>
+<h3 id="pump">Pump</h3>
+<p>Adds a pressure rise to the inlet stream. In hydraulic mode the rise comes
+from a <code>pump_curve</code>; otherwise a fixed <code>delta_p</code> is used.</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Built-in (SM)</th>
+<th>IDAES (provider)</th>
+<th>Hydraulic</th>
+<th>Default</th>
+<th>Units</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delta_p</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>✅ (fallback)</td>
+<td><code>1e5</code></td>
+<td>Pa</td>
+<td>Fixed pressure rise.</td>
+</tr>
+<tr>
+<td><code>efficiency</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+<td><code>0.8</code></td>
+<td>—</td>
+<td>Adiabatic efficiency.</td>
+</tr>
+<tr>
+<td><code>pump_curve</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>EPANET-style head/ΔP–flow curve (see below).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pump curve format</strong> (<code>pump_curve</code>):</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"flow"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0005556</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0011112</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"delta_p"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">4000000.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3000000.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1500000.0</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>or head-based (converted using fluid density from the provider):</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"flow"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"head"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">40.8</span><span class="p">,</span><span class="w"> </span><span class="mf">30.6</span><span class="p">,</span><span class="w"> </span><span class="mf">15.3</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The curve is fitted to <code>dP = A − B·F^C</code> following WNTR conventions:
+- 1 point: <code>A = 4H/3</code>, <code>B = H/(3Q²)</code>, <code>C = 2</code>
+- 2 points: straight line (<code>C = 1</code>)
+- 3+ points: <code>scipy.optimize.curve_fit</code></p>
+<h3 id="valve">Valve</h3>
+<p>Isenthalpic pressure reduction. In <strong>hydraulic mode</strong> the flow is governed by
+the IDAES valve law <code>F² = Cv² · (P_in − P_out) · f(opening)²</code>. In legacy mode
+a fixed <code>pressure_ratio</code> is applied.</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Built-in (SM)</th>
+<th>IDAES (provider)</th>
+<th>Hydraulic</th>
+<th>Default</th>
+<th>Units</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pressure_ratio</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>⚠️ (ignored)</td>
+<td><code>0.5</code></td>
+<td>—</td>
+<td>Legacy: P_out = ratio·P_in.</td>
+</tr>
+<tr>
+<td><code>Cv</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
+<td>—</td>
+<td>mol/s/Pa⁰·⁵</td>
+<td>IDAES flow coefficient (hydraulic mode).</td>
+</tr>
+<tr>
+<td><code>valve_opening</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
+<td><code>1.0</code></td>
+<td>—</td>
+<td>Fraction open [0, 1].</td>
+</tr>
+<tr>
+<td><code>valve_function</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
+<td><code>"linear"</code></td>
+<td>—</td>
+<td><code>"linear"</code>, <code>"quick_opening"</code>, <code>"equal_percentage"</code>.</td>
+</tr>
+<tr>
+<td><code>alpha</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
+<td><code>100.0</code></td>
+<td>—</td>
+<td>Equal-percentage rangeability.</td>
+</tr>
+<tr>
+<td><code>check_valve</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
+<td><code>false</code></td>
+<td>—</td>
+<td>If <code>true</code>, permits only forward flow.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Valve functions:</strong>
+- <code>linear</code>: <code>f(x) = x</code>
+- <code>quick_opening</code>: <code>f(x) = sqrt(x)</code>
+- <code>equal_percentage</code>: <code>f(x) = alpha^(x−1)</code></p>
+<h3 id="strainer">Strainer</h3>
+<p>Fixed pressure drop element. In hydraulic mode it uses a linear design-point
+resistance <code>dP = delta_p_design · (F/F_design)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Built-in (SM)</th>
+<th>IDAES (provider)</th>
+<th>Hydraulic</th>
+<th>Default</th>
+<th>Units</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delta_p</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td><code>5000.0</code></td>
+<td>Pa</td>
+<td>Pressure drop.</td>
+</tr>
+<tr>
+<td><code>design_flowrate</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
+<td>—</td>
+<td>mol/s</td>
+<td>Design flow for resistance scaling.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="pipes">Pipes</h3>
+<p>Pipe segment with pressure drop. In hydraulic mode it can use full geometry
+(Hagen–Poiseuille for laminar, Darcy–Weisbach with Swamee–Jain for turbulent)
+or a linear design-point fallback (<code>delta_p</code> + <code>design_flowrate</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Built-in (SM)</th>
+<th>IDAES (provider)</th>
+<th>Hydraulic</th>
+<th>Default</th>
+<th>Units</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delta_p</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>✅ (fallback)</td>
+<td><code>1000.0</code></td>
+<td>Pa</td>
+<td>Fixed pressure drop.</td>
+</tr>
+<tr>
+<td><code>diameter</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>✅ (geometry)</td>
+<td><code>0.1</code></td>
+<td>m</td>
+<td>Pipe inside diameter.</td>
+</tr>
+<tr>
+<td><code>length</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅ (geometry)</td>
+<td><code>1.0</code></td>
+<td>m</td>
+<td>Pipe length.</td>
+</tr>
+<tr>
+<td><code>roughness</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅ (geometry)</td>
+<td><code>0.0</code></td>
+<td>m</td>
+<td>Absolute roughness (<code>0</code> = smooth).</td>
+</tr>
+<tr>
+<td><code>design_flowrate</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅ (fallback)</td>
+<td>—</td>
+<td>mol/s</td>
+<td>Design flow for linear scaling.</td>
+</tr>
+<tr>
+<td><code>viscosity</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅ (override)</td>
+<td>—</td>
+<td>Pa·s</td>
+<td>Dynamic viscosity (overrides provider).</td>
+</tr>
+<tr>
+<td><code>molar_volume</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅ (override)</td>
+<td>—</td>
+<td>m³/mol</td>
+<td>Molar volume (overrides provider).</td>
+</tr>
+<tr>
+<td><code>density</code></td>
+<td>—</td>
+<td>—</td>
+<td>✅ (override)</td>
+<td>—</td>
+<td>kg/m³</td>
+<td>Density (overrides provider).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tank">Tank</h3>
+<p>Well-mixed molar tank. <strong>Dynamic only</strong> (requires dynamic mode).
+In hydraulic mode the tank acts as a <strong>pressure boundary</strong>: its inlet and outlet
+flows are independent and determined by the network. The inventory is integrated
+by the flowsheet driver.</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Built-in (SM)</th>
+<th>IDAES (provider)</th>
+<th>Hydraulic</th>
+<th>Default</th>
+<th>Units</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>outlet_flow</code></td>
+<td>✅</td>
+<td>—</td>
+<td>⚠️ (ignored)</td>
+<td><code>1.0</code></td>
+<td>mol/s</td>
+<td>Legacy outlet flow.</td>
+</tr>
+<tr>
+<td><code>P</code></td>
+<td>✅</td>
+<td>—</td>
+<td>✅ (boundary)</td>
+<td><code>101325.0</code></td>
+<td>Pa</td>
+<td>Operating pressure (fixed).</td>
+</tr>
+<tr>
+<td><code>duty</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td><code>0.0</code></td>
+<td>W</td>
+<td>Heat duty (positive heats).</td>
+</tr>
+<tr>
+<td><code>initial_n</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td><code>{}</code></td>
+<td>mol</td>
+<td>Initial molar inventory.</td>
+</tr>
+<tr>
+<td><code>initial_T</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td><code>300.0</code></td>
+<td>K</td>
+<td>Initial temperature.</td>
+</tr>
+<tr>
+<td><code>flow_in</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td><code>1.0</code></td>
+<td>mol/s</td>
+<td>Inlet flow when stream lacks one.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="flash">Flash</h3>
+<p>Isothermal flash separator (Rachford–Rice) producing vapor and liquid
+outlets. 🔽 <strong>Fall-through</strong> — needs K-values from a thermo provider.</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Built-in (SM)</th>
+<th>IDAES (provider)</th>
+<th>Hydraulic</th>
+<th>Default</th>
+<th>Units</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>P</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Pa</td>
+<td>Operating pressure.</td>
+</tr>
+<tr>
+<td><code>in</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Inlet stream name.</td>
+</tr>
+<tr>
+<td><code>out_vap</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Outlet vapor stream name.</td>
+</tr>
+<tr>
+<td><code>out_liq</code></td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Outlet liquid stream name.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="heater-cstr-and-pfr">Heater, CSTR and PFR</h3>
+<p>These units are <strong>not</strong> supported in IDAES currently. CSTR and PFR require a
+Cantera provider (<code>"provider": "cantera"</code>). Heater relies on CoolProp for
+enthalpy calculations and is not yet IDAES‑compatible.</p>
+<h2 id="hydraulic-network-mode">Hydraulic network mode</h2>
+<h3 id="enabling">Enabling</h3>
+<p>Opt-in via the <code>simulation</code> block:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"dynamic"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"hydraulics"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"tol"</span><span class="p">:</span><span class="w"> </span><span class="mf">1e-8</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"max_iter"</span><span class="p">:</span><span class="w"> </span><span class="mi">200</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"flow_scale"</span><span class="p">:</span><span class="w"> </span><span class="mf">1e-3</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"pressure_scale"</span><span class="p">:</span><span class="w"> </span><span class="mf">1e5</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>When enabled, stream <strong>pressures</strong> are solved simultaneously for all streams and element <strong>flows</strong> are determined by the pressure–flow laws of valves, pipes, strainers, and pumps. <strong>Tank</strong> <code>outlet_flow</code> is ignored — the network determines the actual outflow.</p>
+<p><strong>Tank</strong> <code>outlet_flow</code> is ignored — the network determines the actual outflow. Declared feed streams that feed an element directly are network boundaries, so their flow is solved; feeds that feed a <code>Tank</code> keep their declared <code>flowrate</code> (the tank inventory integrates it).</p>
+<p><code>Flash</code> is <strong>not supported</strong> in hydraulic mode because it has multiple outlets and would need internal composition-dependent pressure splits. Use hydraulic mode for networks built from pumps, valves, pipes, strainers, heaters and tanks; multi-inlet junction units are supported, but multi-outlet units are not.</p>
+<h2 id="examples">Examples</h2>
+<h3 id="default-sm-units-no-provider-declared">Default SM units (no provider declared)</h3>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"units"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"pump_1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pump"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="s2">"feed"</span><span class="p">,</span><span class="w"> </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_pump"</span><span class="p">,</span>
+<span class="w">                </span><span class="nt">"delta_p"</span><span class="p">:</span><span class="w"> </span><span class="mi">200000</span><span class="p">,</span><span class="w"> </span><span class="nt">"efficiency"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.75</span><span class="p">,</span><span class="w"> </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"valve_1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Valve"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_pump"</span><span class="p">,</span><span class="w"> </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="s2">"product"</span><span class="p">,</span>
+<span class="w">                 </span><span class="nt">"pressure_ratio"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="hydraulic-mode-closed-loop-water-system">Hydraulic mode: closed-loop water system</h3>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"simulation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"mode"</span><span class="p">:</span><span class="w"> </span><span class="s2">"dynamic"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"t0"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"tf"</span><span class="p">:</span><span class="w"> </span><span class="mf">20.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"dt"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"hydraulics"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"tol"</span><span class="p">:</span><span class="w"> </span><span class="mf">1e-8</span><span class="p">,</span><span class="w"> </span><span class="nt">"max_iter"</span><span class="p">:</span><span class="w"> </span><span class="mi">200</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"units"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"tank_1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Tank"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"after_pipe_5"</span><span class="p">],</span><span class="w"> </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"tank_1_to_pipe1"</span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"P"</span><span class="p">:</span><span class="w"> </span><span class="mi">101325</span><span class="p">,</span><span class="w"> </span><span class="nt">"initial_n"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"Water"</span><span class="p">:</span><span class="w"> </span><span class="mi">222000</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">"initial_T"</span><span class="p">:</span><span class="w"> </span><span class="mf">298.15</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"pump_1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pump"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_pipe_1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_pump"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"pump_curve"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"flow"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0005556</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0011112</span><span class="p">],</span>
+<span class="w">        </span><span class="nt">"delta_p"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">4000000.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3000000.0</span><span class="p">,</span><span class="w"> </span><span class="mf">1500000.0</span><span class="p">]</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"makeup_valve"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Valve"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_pipe_2"</span><span class="p">,</span><span class="w"> </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_valve"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"Cv"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.04e-6</span><span class="p">,</span><span class="w"> </span><span class="nt">"valve_opening"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="nt">"valve_function"</span><span class="p">:</span><span class="w"> </span><span class="s2">"linear"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"return_pipe"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pipes"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_valve"</span><span class="p">,</span><span class="w"> </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_pipe_3"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"delta_p"</span><span class="p">:</span><span class="w"> </span><span class="mf">1000.0</span><span class="p">,</span><span class="w"> </span><span class="nt">"diameter"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span><span class="w"> </span><span class="nt">"length"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"design_flowrate"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0005556</span><span class="p">,</span><span class="w"> </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"tank_2"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Tank"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"after_pipe_3"</span><span class="p">],</span><span class="w"> </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_tank_2"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"P"</span><span class="p">:</span><span class="w"> </span><span class="mi">1961330</span><span class="p">,</span><span class="w"> </span><span class="nt">"initial_n"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"Water"</span><span class="p">:</span><span class="w"> </span><span class="mi">555000</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">"initial_T"</span><span class="p">:</span><span class="w"> </span><span class="mf">298.15</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="a-unit-specifying-to-the-idaes-provider">A unit specifying to the IDAES provider</h3>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"units"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"pump_1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pump"</span><span class="p">,</span><span class="w"> </span><span class="nt">"provider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"idaes"</span><span class="p">,</span><span class="w"> </span><span class="nt">"in"</span><span class="p">:</span><span class="w"> </span><span class="s2">"feed"</span><span class="p">,</span>
+<span class="w">                </span><span class="nt">"out"</span><span class="p">:</span><span class="w"> </span><span class="s2">"after_pump"</span><span class="p">,</span><span class="w"> </span><span class="nt">"delta_p"</span><span class="p">:</span><span class="w"> </span><span class="mi">200000</span><span class="p">,</span><span class="w"> </span><span class="nt">"efficiency"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.75</span><span class="p">,</span>
+<span class="w">                </span><span class="nt">"material"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","navigation.sections","search.suggest"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>

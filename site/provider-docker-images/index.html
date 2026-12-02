@@ -1,0 +1,1318 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://urjanova.github.io/processforge/provider-docker-images/">
+      
+      
+      
+      
+        <link rel="prev" href="../cae/">
+      
+      
+        <link rel="next" href="../provider-errors/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.4">
+    
+    
+      
+        <title>Running Providers - Processforge</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Processforge" class="md-header__button md-logo" aria-label="Processforge" data-md-component="logo">
+      
+  <img src="../images/processforge-logo.svg" alt="Processforge">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Processforge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Running Providers
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/urjanova/processforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Processforge" class="md-nav__button md-logo" aria-label="Processforge" data-md-component="logo">
+      
+  <img src="../images/processforge-logo.svg" alt="Processforge">
+
+    </a>
+    Processforge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/urjanova/processforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  10-Minute Start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Commands
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flowsheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Flowsheets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../units/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Units
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cae/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CAE
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Providers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running Providers
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Running Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#scenarios-at-a-glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenarios at a Glance
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenario-1-local-openmc-docker-recommended-for-development" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenario 1: Local + OpenMC Docker (Recommended for Development)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scenario 1: Local + OpenMC Docker (Recommended for Development)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-docker-composeyml-is-generated-for-local-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How <code>docker-compose.yml</code> is generated for local providers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-provider-images-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the provider images do
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenario-2-local-cli-your-docker-on-railway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenario 2: Local CLI + Your Docker on Railway
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scenario 2: Local CLI + Your Docker on Railway">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-time-setup-push-your-provider-to-railway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One-time setup: Push your provider to Railway
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-from-your-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run from your laptop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenario-3-railway-fastapi-no-docker-on-your-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenario 3: Railway + FastAPI (No Docker on Your Side)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scenario 3: Railway + FastAPI (No Docker on Your Side)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-time-setup-deploy-code-to-railway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One-time setup: Deploy code to Railway
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-from-your-laptop_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run from your laptop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provider-api-contract-all-scenarios" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Provider API Contract (All Scenarios)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-test-any-provider" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quick Test Any Provider
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#registering-a-new-provider-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Registering a New Provider Type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-errors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Provider Run Errors
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-template/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Provider Authoring Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#scenarios-at-a-glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenarios at a Glance
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenario-1-local-openmc-docker-recommended-for-development" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenario 1: Local + OpenMC Docker (Recommended for Development)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scenario 1: Local + OpenMC Docker (Recommended for Development)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-docker-composeyml-is-generated-for-local-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How <code>docker-compose.yml</code> is generated for local providers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-provider-images-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the provider images do
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenario-2-local-cli-your-docker-on-railway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenario 2: Local CLI + Your Docker on Railway
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scenario 2: Local CLI + Your Docker on Railway">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-time-setup-push-your-provider-to-railway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One-time setup: Push your provider to Railway
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-from-your-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run from your laptop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenario-3-railway-fastapi-no-docker-on-your-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Scenario 3: Railway + FastAPI (No Docker on Your Side)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scenario 3: Railway + FastAPI (No Docker on Your Side)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-time-setup-deploy-code-to-railway" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One-time setup: Deploy code to Railway
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-from-your-laptop_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run from your laptop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provider-api-contract-all-scenarios" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Provider API Contract (All Scenarios)
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-test-any-provider" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Quick Test Any Provider
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#registering-a-new-provider-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Registering a New Provider Type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="running-processforge-providers">Running Processforge Providers</h1>
+<p>Three common setups:</p>
+<blockquote>
+<p><strong>Run failing inside the container?</strong> See <a href="../provider-errors/">Provider run errors</a>
+for how Processforge classifies and reports failures that originate in the
+engine (nuclear data, MPI abort, geometry, …) and how to read the remediation hints.</p>
+</blockquote>
+<hr />
+<h2 id="scenarios-at-a-glance">Scenarios at a Glance</h2>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>You run locally</th>
+<th>Provider runs on</th>
+<th>What's happening (plain English)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. Local + OpenMC Docker</strong></td>
+<td><code>pf</code> CLI + <code>docker compose</code></td>
+<td>Your machine (Docker)</td>
+<td><code>pf init</code> writes a <code>docker-compose.yml</code> and pulls the image. You start it with <code>docker compose up -d</code>. <code>pf run</code> talks to the already-running container, saves results to <code>outputs/</code>.</td>
+</tr>
+<tr>
+<td><strong>2. Local CLI + Railway Docker</strong></td>
+<td><code>pf</code> CLI</td>
+<td>Railway cloud (Docker)</td>
+<td>You run <code>pf run</code> on your laptop. It sends the job to your Railway URL over HTTPS. Railway runs Docker, computes, sends results back to your <code>outputs/</code>.</td>
+</tr>
+<tr>
+<td><strong>3. Railway + FastAPI</strong></td>
+<td><code>pf</code> CLI</td>
+<td>Railway cloud (FastAPI, no Docker for you)</td>
+<td>Same as #2, but Railway runs your Python/FastAPI code directly (no Dockerfile needed). You just push code to GitHub → Railway.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="scenario-1-local-openmc-docker-recommended-for-development">Scenario 1: Local + OpenMC Docker (Recommended for Development)</h2>
+<p><strong>Prerequisites:</strong> Docker (with <code>docker compose</code>) installed, <code>pf</code> CLI installed (<code>pip install processforge</code>)</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Create flowsheet</span>
+pf<span class="w"> </span>init<span class="w"> </span>my_flowsheet.json
+
+<span class="c1"># 2. Edit my_flowsheet.json (pf init creates a template with OpenMC)</span>
+<span class="c1">#    It already has:</span>
+<span class="c1">#    "providers": {</span>
+<span class="c1">#      "openmc": {</span>
+<span class="c1">#        "type": "openmc",</span>
+<span class="c1">#        "docker_image": "ghcr.io/urjanova/processforge-openmc:latest",</span>
+<span class="c1">#        "url": "http://localhost:9001"</span>
+<span class="c1">#      }</span>
+<span class="c1">#    }</span>
+
+<span class="c1"># 3. Initialise the provider environment (generates docker-compose.yml + pulls image)</span>
+pf<span class="w"> </span>init<span class="w"> </span>my_flowsheet.json
+
+<span class="c1"># 4. Start the container(s) — this is you, not pf! Containers keep running</span>
+<span class="c1">#    until you stop them.</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>.processforge/&lt;env&gt;/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d
+
+<span class="c1"># 5. Run (talks to the already-running container on http://localhost:9001)</span>
+pf<span class="w"> </span>run<span class="w"> </span>my_flowsheet.json
+</code></pre></div>
+<p><strong>What happens:</strong></p>
+<ul>
+<li><code>pf init &lt;flowsheet.json&gt;</code> reads the <code>providers</code> block and, for every
+  <em>containerized, locally-addressed</em> provider (type <code>openmc</code>/<code>festim</code> with no
+  URL or a <code>localhost</code>/<code>127.0.0.1</code> URL), writes a <code>docker-compose.yml</code> into a
+  per-flowsheet environment directory:</li>
+</ul>
+<div class="highlight"><pre><span></span><code>.processforge/&lt;flowsheet-hash&gt;/docker-compose.yml
+</code></pre></div>
+<p>The hash is derived from the flowsheet's absolute path, so each flowsheet keeps
+  its own provider environment. It then runs <code>docker compose pull</code> to fetch the
+  images. <code>pf init</code> does <strong>not</strong> start the containers.
+- You start (and stop) the containers yourself with <code>docker compose</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># List the generated services</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>.processforge/&lt;env&gt;/docker-compose.yml<span class="w"> </span>config<span class="w"> </span>--services
+
+<span class="c1"># Start in the background</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>.processforge/&lt;env&gt;/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d
+
+<span class="c1"># Follow logs</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>.processforge/&lt;env&gt;/docker-compose.yml<span class="w"> </span>logs<span class="w"> </span>-f
+
+<span class="c1"># Stop (keeps images/volumes)</span>
+docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>.processforge/&lt;env&gt;/docker-compose.yml<span class="w"> </span>down
+</code></pre></div>
+<p>The compose file maps the provider's API port (e.g. <code>9001:9001</code> for OpenMC,
+  <code>9002:9002</code> for FESTIM) and mounts a host directory at <code>/data</code> inside the
+  container:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">openmc</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ghcr.io/urjanova/processforge-openmc:latest</span>
+<span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"9001:9001"</span>
+<span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"${OPENMC_DATA_ROOT:-outputs}:/data"</span>
+</code></pre></div>
+<p>Override the mount with <code>OPENMC_DATA_ROOT</code> to point the container at your
+  OpenMC data/workspace instead of <code>outputs</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">OPENMC_DATA_ROOT</span><span class="o">=</span>/path/to/data<span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>.processforge/&lt;env&gt;/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<ul>
+<li><code>pf run</code> (and <code>pf apply</code>) does <strong>not</strong> start or stop containers. It assumes
+  the container is already running and pings <code>GET {url}/health</code>. If a
+  containerized provider is unreachable, <code>pf run</code> fails fast with:</li>
+</ul>
+<div class="highlight"><pre><span></span><code>Provider 'openmc' unreachable at http://localhost:9001. Run: pf init &lt;flowsheet&gt;
+</code></pre></div>
+<p>Start the containers (step 4 above) and re-run. To verify availability without
+  running a full sim, use <code>pf validate &lt;flowsheet&gt;</code> or <code>pf plan &lt;flowsheet&gt;</code>.</p>
+<h3 id="how-docker-composeyml-is-generated-for-local-providers">How <code>docker-compose.yml</code> is generated for local providers</h3>
+<p><code>pf init</code> is what creates the compose file used to run providers on your
+machine. The generation rules (in <code>src/processforge/compose.py</code> and
+<code>src/processforge/cli/init.py</code>):</p>
+<ul>
+<li>
+<p><strong>Which providers get a service:</strong> <code>pf init</code> walks the flowsheet's
+  <code>providers</code> block. A provider gets a compose entry only when it is both:</p>
+</li>
+<li>
+<p><em>Containerized</em> — its <code>type</code> has a <code>docker_image</code> in the provider
+     registry (<code>openmc</code>, <code>festim</code>, …), and</p>
+</li>
+<li><em>Locally addressed</em> — it has no <code>url</code>, or a <code>localhost</code> / <code>127.0.0.1</code> /
+     <code>0.0.0.0</code> URL (see <code>is_local_provider_url</code>).</li>
+</ul>
+<p>For each such provider, <code>pf init</code> records its <code>docker_image</code>,
+  <code>default_port</code>, and <code>url</code> and asks the compose generator to write a service.</p>
+<ul>
+<li>
+<p><strong>Which providers are skipped:</strong> any containerized provider with a <em>remote</em>
+  URL (e.g. a Railway <code>https://…</code> endpoint) is treated as externally managed.
+  <code>pf init</code> logs <code>remote — skipping compose</code> and writes <strong>no</strong> service for it —
+  this is why Scenarios 2 and 3 need no compose file. Non-containerized
+  (pip-installable) providers like <code>coolprop</code>/<code>cantera</code> are also skipped.</p>
+</li>
+<li>
+<p><strong>Where it's written:</strong> a per-flowsheet environment directory keyed by a
+  stable hash of the flowsheet's absolute path:</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>.processforge/&lt;flowsheet-hash&gt;/docker-compose.yml
+</code></pre></div>
+<p>(<code>flowsheet_hash</code> comes from <code>lock.flowsheet_env_dir</code>, so two different
+  flowsheets never clobber each other's provider environments.)</p>
+<ul>
+<li><strong>What each service entry contains</strong> (from <code>compose.generate_compose</code>):</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">&lt;provider_name&gt;</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;docker_image&gt;</span><span class="w">            </span><span class="c1"># e.g. ghcr.io/urjanova/processforge-openmc:latest</span>
+<span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"&lt;port&gt;:&lt;port&gt;"</span><span class="w">              </span><span class="c1"># host:container, e.g. 9001:9001</span>
+<span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"${OPENMC_DATA_ROOT:-outputs}:/data"</span>
+</code></pre></div>
+<p>The file is stamped with an "Auto-generated by pf init — do not edit
+  manually" header; re-run <code>pf init &lt;flowsheet.json&gt;</code> to regenerate it.</p>
+<ul>
+<li>
+<p><strong>Pull + (no) start:</strong> after writing the file, <code>pf init</code> runs
+  <code>docker compose pull</code> to fetch the images. It never starts or stops
+  containers — that's your <code>docker compose up -d</code> / <code>down</code> step above. If
+  Docker isn't installed it warns and you pull/run manually.</p>
+</li>
+<li>
+<p><strong>Re-generation / migration:</strong> re-running <code>pf init</code> rewrites the compose
+  file (e.g. after you change <code>docker_image</code>), warning if the environment
+  already exists. A legacy single-environment layout
+  (<code>.processforge/docker-compose.yml</code> + <code>lock.json</code> at the root) is migrated
+  into the per-flowsheet directory automatically on first <code>pf init</code>.</p>
+</li>
+</ul>
+<p><strong>Use your own OpenMC image:</strong>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>my-openmc<span class="w"> </span>-f<span class="w"> </span>docker/Dockerfile.openmc<span class="w"> </span>.
+</code></pre></div>
+Then change <code>docker_image</code> in the flowsheet to <code>my-openmc:latest</code> and re-run
+<code>pf init my_flowsheet.json</code> to regenerate the compose file (it will reference
+your image instead of the <code>ghcr.io</code> one).</p>
+<h3 id="what-the-provider-images-do">What the provider images do</h3>
+<p>The prebuilt <code>ghcr.io/urjanova/processforge-openmc:latest</code> and
+<code>ghcr.io/urjanova/processforge-festim:latest</code> images — and the reference
+<a href="https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.openmc"><code>docker/Dockerfile.openmc</code></a> and
+<a href="https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.festim"><code>docker/Dockerfile.festim</code></a> you can build from —
+share the same contract that the generated compose file relies on:</p>
+<ul>
+<li>Both <code>FROM mambaorg/micromamba:1.5.8</code>, <code>pip install "processforge[api]"</code>, and
+  serve the provider API via <code>python -m processforge.api.serve</code>.</li>
+<li><strong>OpenMC</strong> (<a href="https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.openmc"><code>docker/Dockerfile.openmc</code></a>): pins
+  <code>openmc=0.15.3</code>, sets <code>PORT=9001</code> / <code>EXPOSE 9001</code>, <code>OPENMC_DATA_ROOT=/data</code>,
+  <code>PROVIDER_TYPE=openmc</code>, <code>VOLUME /data</code>, and runs <code>fetch_openmc_data.sh</code> as its
+  <code>ENTRYPOINT</code> to populate the cross-section data mounted at <code>/data</code>.</li>
+<li><strong>FESTIM</strong> (<a href="https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.festim"><code>docker/Dockerfile.festim</code></a>):
+  installs <code>festim fenics-dolfinx</code> from conda-forge, sets <code>PORT=9002</code> /
+  <code>EXPOSE 9002</code>, <code>PROVIDER_TYPE=festim</code>, <code>VOLUME /data</code>.</li>
+</ul>
+<p>These <code>PORT</code>/<code>EXPOSE</code> values are exactly the host:container mappings emitted in
+the compose <code>ports:</code> block, so <code>http://localhost:9001</code> (OpenMC) and
+<code>http://localhost:9002</code> (FESTIM) reach the running containers.</p>
+<hr />
+<h2 id="scenario-2-local-cli-your-docker-on-railway">Scenario 2: Local CLI + Your Docker on Railway</h2>
+<p><strong>Prerequisites:</strong> Railway account, <code>pf</code> CLI locally, Docker image pushed to a registry (GHCR, Docker Hub)</p>
+<h3 id="one-time-setup-push-your-provider-to-railway">One-time setup: Push your provider to Railway</h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Build and push your image</span>
+docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>ghcr.io/youruser/processforge-my-provider:latest<span class="w"> </span>.
+docker<span class="w"> </span>push<span class="w"> </span>ghcr.io/youruser/processforge-my-provider:latest
+
+<span class="c1"># 2. Create Railway service</span>
+<span class="c1">#    - New Project → Deploy from Image</span>
+<span class="c1">#    - Image: ghcr.io/youruser/processforge-my-provider:latest</span>
+<span class="c1">#    - Port: 9003 (or your provider's port)</span>
+<span class="c1">#    - Railway gives you: https://my-provider.up.railway.app</span>
+</code></pre></div>
+<h3 id="run-from-your-laptop">Run from your laptop</h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Create flowsheet</span>
+pf<span class="w"> </span>init<span class="w"> </span>my_flowsheet.json
+
+<span class="c1"># 2. Edit to point at Railway (NO docker_image field)</span>
+<span class="o">{</span>
+<span class="w">  </span><span class="s2">"providers"</span>:<span class="w"> </span><span class="o">{</span>
+<span class="w">    </span><span class="s2">"my_provider"</span>:<span class="w"> </span><span class="o">{</span>
+<span class="w">      </span><span class="s2">"type"</span>:<span class="w"> </span><span class="s2">"my_provider"</span>,
+<span class="w">      </span><span class="s2">"url"</span>:<span class="w"> </span><span class="s2">"https://my-provider.up.railway.app"</span>
+<span class="w">    </span><span class="o">}</span>
+<span class="w">  </span><span class="o">}</span>,
+<span class="w">  </span><span class="s2">"units"</span>:<span class="w"> </span><span class="o">{</span><span class="w"> </span>...<span class="w"> </span><span class="o">}</span>
+<span class="o">}</span>
+
+<span class="c1"># 3. Run</span>
+pf<span class="w"> </span>run<span class="w"> </span>my_flowsheet.json
+</code></pre></div>
+<p><strong>What happens:</strong> Your laptop sends HTTP to Railway. Railway's Docker container runs the sim. Results download to your <code>outputs/</code>.</p>
+<hr />
+<h2 id="scenario-3-railway-fastapi-no-docker-on-your-side">Scenario 3: Railway + FastAPI (No Docker on Your Side)</h2>
+<p><strong>Prerequisites:</strong> Railway account, <code>pf</code> CLI locally, provider code on GitHub</p>
+<h3 id="one-time-setup-deploy-code-to-railway">One-time setup: Deploy code to Railway</h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Push provider code to GitHub (with pyproject.toml, main.py, etc.)</span>
+git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>main
+
+<span class="c1"># 2. Railway: New Project → GitHub Repo</span>
+<span class="c1">#    - Railway auto-detects Python, runs `pip install -e .`</span>
+<span class="c1">#    - Start command: uvicorn my_provider:app --host 0.0.0.0 --port $PORT</span>
+<span class="c1">#    - Railway gives you: https://my-provider.up.railway.app</span>
+</code></pre></div>
+<h3 id="run-from-your-laptop_1">Run from your laptop</h3>
+<div class="highlight"><pre><span></span><code>pf<span class="w"> </span>init<span class="w"> </span>my_flowsheet.json
+<span class="c1"># Edit flowsheet - same as Scenario 2, just URL, no docker_image</span>
+pf<span class="w"> </span>run<span class="w"> </span>my_flowsheet.json
+</code></pre></div>
+<p><strong>What happens:</strong> Identical to Scenario 2, but Railway runs your Python process directly (no Docker layer). Simpler for pure-Python providers.</p>
+<hr />
+<h2 id="provider-api-contract-all-scenarios">Provider API Contract (All Scenarios)</h2>
+<p>Your provider must implement:</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Method</th>
+<th>Request</th>
+<th>Response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/health</code></td>
+<td>GET</td>
+<td>—</td>
+<td><code>{"status": "ready", "provider_type": "openmc"}</code></td>
+</tr>
+<tr>
+<td><code>/run</code></td>
+<td>POST</td>
+<td>UnitConfig + Materials</td>
+<td>Scalars + metadata</td>
+</tr>
+</tbody>
+</table>
+<p>Full spec: <a href="https://github.com/urjanova/processforge/blob/main/provider-api.openapi.json">provider-api.openapi.json</a></p>
+<hr />
+<h2 id="quick-test-any-provider">Quick Test Any Provider</h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># Health</span>
+curl<span class="w"> </span>https://your-provider-url/health
+
+<span class="c1"># Test run (replace with valid request for your provider)</span>
+curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://your-provider-url/run<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"unit_config": {"type": "SolverUnit", "sim_type": "..."}, "materials": {}, "inlet": {}}'</span>
+</code></pre></div>
+<hr />
+<h2 id="registering-a-new-provider-type">Registering a New Provider Type</h2>
+<p>Add to <code>src/processforge/providers/registry.py</code>:
+<div class="highlight"><pre><span></span><code><span class="s2">"my_provider"</span><span class="p">:</span> <span class="p">{</span>
+    <span class="s2">"module"</span><span class="p">:</span> <span class="s2">"processforge.providers.my_provider"</span><span class="p">,</span>
+    <span class="s2">"class"</span><span class="p">:</span> <span class="s2">"MyProvider"</span><span class="p">,</span>
+    <span class="s2">"optional_dep"</span><span class="p">:</span> <span class="s2">"my_provider"</span><span class="p">,</span>
+    <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"My custom provider"</span><span class="p">,</span>
+    <span class="s2">"docker_image"</span><span class="p">:</span> <span class="s2">"ghcr.io/you/processforge-my-provider:latest"</span><span class="p">,</span>  <span class="c1"># used in Scenario 1</span>
+    <span class="s2">"default_port"</span><span class="p">:</span> <span class="mi">9003</span><span class="p">,</span>
+<span class="p">},</span>
+</code></pre></div>
+- <code>docker_image</code> = used by <code>pf init</code> for <strong>Scenario 1</strong> (local Docker)
+- <code>default_port</code> = fallback if <code>url</code> omitted in flowsheet</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","navigation.sections","search.suggest"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>

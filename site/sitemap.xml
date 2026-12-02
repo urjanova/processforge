@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      <url>
+        <loc>https://urjanova.github.io/processforge/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/cae/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/commands/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/flowsheets/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/provider-docker-images/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/provider-errors/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/provider-template/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/quickstart/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/units/</loc>
+      </url>
+      <url>
+        <loc>https://urjanova.github.io/processforge/usage/</loc>
+      </url>
+</urlset>

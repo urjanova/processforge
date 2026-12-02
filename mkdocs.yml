@@ -3,16 +3,13 @@ site_url: https://urjanova.github.io/processforge/
 repo_url: https://github.com/urjanova/processforge
 theme:
   name: material
+  logo: images/processforge-logo.svg
   features:
     - content.code.copy
     - navigation.sections
     - search.suggest
 plugins:
   - search
-  - mkdocstrings:
-      handlers:
-        python:
-          paths: [src]
 markdown_extensions:
   - pymdownx.highlight
   - pymdownx.superfences:
@@ -24,6 +21,13 @@ markdown_extensions:
       generic: true
 nav:
   - Home: index.md
+  - 10-Minute Start: quickstart.md
+  - Commands: commands.md
   - Usage Guide: usage.md
   - Flowsheets: flowsheets.md
-  - API Reference: api.md
+  - Units: units.md
+  - CAE: cae.md
+  - Providers:
+    - Running Providers: provider-docker-images.md
+    - Provider Run Errors: provider-errors.md
+    - Provider Authoring Guide: provider-template.md

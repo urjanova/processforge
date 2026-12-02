@@ -275,7 +275,7 @@ Your provider must implement:
 | `/health` | GET | — | `{"status": "ready", "provider_type": "openmc"}` |
 | `/run` | POST | UnitConfig + Materials | Scalars + metadata |
 
-Full spec: [provider-api.openapi.json](../provider-api.openapi.json)
+Full spec: [provider-api.openapi.json](https://github.com/urjanova/processforge/blob/main/provider-api.openapi.json)
 
 ---
 
