@@ -213,9 +213,8 @@ def build_provider_map(
 
     # Step 2: resolve the unit default.
     # If the user set default_provider, use it; otherwise the default is
-    # CoolProp only if it appears in the declared providers.  No silent fallback.
-    # When no providers are declared at all, we still make __coolprop__ available
-    # as the built-in default since CoolProp is always a dependency.
+    # CoolProp when declared (either explicitly or implicitly among declared providers);
+    # otherwise every unit must explicitly set provider.
     user_default = flowsheet_config.default_provider
     if user_default is not None:
         if user_default not in providers:
@@ -227,9 +226,15 @@ def build_provider_map(
         default = providers[user_default]
         logger.info(f"Default provider set to '{user_default}'")
     elif providers:
-        # Users declared some providers but not coolprop — coolprop is not the default
-        default = None
-        logger.debug("No default provider declared; units must set provider explicitly")
+        # Users declared some providers. If coolprop is among them, use it as the
+        # default so that units without an explicit ``provider`` key fall back to it.
+        # Otherwise units must set ``provider`` explicitly.
+        if "coolprop" in providers:
+            default = providers["coolprop"]
+            logger.info("Default provider set to 'coolprop' (declared in providers)")
+        else:
+            default = None
+            logger.debug("No default provider declared; units must set provider explicitly")
     else:
         # No providers declared at all — make __coolprop__ available as default
         from processforge.providers.coolprop_provider import CoolPropProvider
