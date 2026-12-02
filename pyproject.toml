@@ -84,10 +84,10 @@ dev = [
     "twine",
 ]
 docs = [
-    "sphinx",
-    "sphinx-rtd-theme",
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.26",
 ]
-
 [project.urls]
 Homepage = "https://github.com/urjanova/processforge"
 Repository = "https://github.com/urjanova/processforge"

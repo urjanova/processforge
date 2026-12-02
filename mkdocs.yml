@@ -1,0 +1,29 @@
+site_name: Processforge
+site_url: https://urjanova.github.io/processforge/
+repo_url: https://github.com/urjanova/processforge
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - search.suggest
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.arithmatex:
+      generic: true
+nav:
+  - Home: index.md
+  - Usage Guide: usage.md
+  - Flowsheets: flowsheets.md
+  - API Reference: api.md
