@@ -85,7 +85,7 @@ dev = [
 ]
 docs = [
     "mkdocs>=1.6",
-    "mkdocs-material>=9.5",
+    "zensical>=0.1.4",
     "mkdocstrings[python]>=0.26",
 ]
 [project.urls]

@@ -180,17 +180,17 @@ your image instead of the `ghcr.io` one).
 
 The prebuilt `ghcr.io/urjanova/processforge-openmc:latest` and
 `ghcr.io/urjanova/processforge-festim:latest` images — and the reference
-[`docker/Dockerfile.openmc`](../docker/Dockerfile.openmc) and
-[`docker/Dockerfile.festim`](../docker/Dockerfile.festim) you can build from —
+[`docker/Dockerfile.openmc`](https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.openmc) and
+[`docker/Dockerfile.festim`](https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.festim) you can build from —
 share the same contract that the generated compose file relies on:
 
 - Both `FROM mambaorg/micromamba:1.5.8`, `pip install "processforge[api]"`, and
   serve the provider API via `python -m processforge.api.serve`.
-- **OpenMC** ([`docker/Dockerfile.openmc`](../docker/Dockerfile.openmc)): pins
+- **OpenMC** ([`docker/Dockerfile.openmc`](https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.openmc)): pins
   `openmc=0.15.3`, sets `PORT=9001` / `EXPOSE 9001`, `OPENMC_DATA_ROOT=/data`,
   `PROVIDER_TYPE=openmc`, `VOLUME /data`, and runs `fetch_openmc_data.sh` as its
   `ENTRYPOINT` to populate the cross-section data mounted at `/data`.
-- **FESTIM** ([`docker/Dockerfile.festim`](../docker/Dockerfile.festim)):
+- **FESTIM** ([`docker/Dockerfile.festim`](https://github.com/urjanova/processforge/blob/master/docker/Dockerfile.festim)):
   installs `festim fenics-dolfinx` from conda-forge, sets `PORT=9002` /
   `EXPOSE 9002`, `PROVIDER_TYPE=festim`, `VOLUME /data`.
 
