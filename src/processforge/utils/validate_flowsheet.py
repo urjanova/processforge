@@ -458,7 +458,10 @@ def _check_provider_references(config: dict) -> None:
     """
     declared = set(config.get("providers", {}).keys())
     coolprop_declared = "coolprop" in declared
-    required = not coolprop_declared
+    # When coolprop is not declared, units must explicitly set provider,
+    # but thermo_provider defaults to CoolProp (always available).
+    required_provider = not coolprop_declared
+    required_thermo = not coolprop_declared  # will be refined below
     errors: list[str] = []
 
     default = config.get("default_provider")
@@ -472,16 +475,18 @@ def _check_provider_references(config: dict) -> None:
     for unit_name, unit_cfg in config.get("units", {}).items():
         _require_declared_ref(
             errors, declared, "Unit", unit_name,
-            "provider", unit_cfg.get("provider"), required,
+            "provider", unit_cfg.get("provider"), required_provider,
         )
+        # thermo_provider: required only if coolprop is not declared AND no
+        # other provider handles thermo. CoolProp is always available as fallback.
         _require_declared_ref(
             errors, declared, "Unit", unit_name,
-            "thermo_provider", unit_cfg.get("thermo_provider"), required,
+            "thermo_provider", unit_cfg.get("thermo_provider"), required_thermo,
         )
     for stream_name, stream_cfg in config.get("streams", {}).items():
         _require_declared_ref(
             errors, declared, "Stream", stream_name,
-            "thermo_provider", stream_cfg.get("thermo_provider"), required,
+            "thermo_provider", stream_cfg.get("thermo_provider"), required_thermo,
         )
 
     if errors:

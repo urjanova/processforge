@@ -42,6 +42,7 @@ class UnitProviderConfig(BaseModel):
 
     provider: Optional[str] = None
     thermo_provider: Optional[str] = None
+    unit_name: Optional[str] = None
 
 
 class ProviderMap(MutableMapping[str, AbstractProvider]):
@@ -213,6 +214,8 @@ def build_provider_map(
     # Step 2: resolve the unit default.
     # If the user set default_provider, use it; otherwise the default is
     # CoolProp only if it appears in the declared providers.  No silent fallback.
+    # When no providers are declared at all, we still make __coolprop__ available
+    # as the built-in default since CoolProp is always a dependency.
     user_default = flowsheet_config.default_provider
     if user_default is not None:
         if user_default not in providers:
@@ -223,12 +226,16 @@ def build_provider_map(
             )
         default = providers[user_default]
         logger.info(f"Default provider set to '{user_default}'")
-    elif "coolprop" in providers:
-        default = providers["coolprop"]
-        logger.info(f"Default provider set to 'coolprop'")
-    else:
+    elif providers:
+        # Users declared some providers but not coolprop — coolprop is not the default
         default = None
         logger.debug("No default provider declared; units must set provider explicitly")
+    else:
+        # No providers declared at all — make __coolprop__ available as default
+        from processforge.providers.coolprop_provider import CoolPropProvider
+        default = CoolPropProvider()
+        logger.info("Default provider set to 'coolprop'")
+        providers["__coolprop__"] = default
 
     # Step 3: resolve the thermo default.
     # CoolProp is the default thermo backend when declared; otherwise units/
@@ -236,6 +243,9 @@ def build_provider_map(
     if "coolprop" in providers:
         thermo_default = providers["coolprop"]
         logger.info("Default thermo provider set to 'coolprop'")
+    elif "__coolprop__" in providers:
+        thermo_default = providers["__coolprop__"]
+        logger.info("Default thermo provider set to 'coolprop' (via __coolprop__)")
     else:
         thermo_default = None
         logger.debug("No default thermo provider declared; units/streams must set thermo_provider explicitly")
