@@ -10,6 +10,33 @@ from .errors import ProviderNotAvailableError
 if TYPE_CHECKING:
     from processforge.types import CoolPropProviderConfig, FlowsheetConfig
 
+#: Explicit allow-list of unit-block keys that a ``coolprop_overrides`` entry
+#: may set on a CoolProp-backed unit (Pump, Valve, Pipes, Strainer, Heater,
+#: Flash).  These are the top-level unit-block keys the hydraulic units read
+#: their configuration from (mirrors ``flowsheets/hydraulic-chain.json`` and
+#: the unit constructors).  Keys outside this set fail fast with an
+#: actionable ``EngineConfigError`` — never silently ignored.
+COOLPROP_UNIT_OVERRIDE_KEYS = frozenset(
+    {
+        # Pump
+        "delta_p",
+        "efficiency",
+        "pump_curve",
+        # Valve
+        "Cv",
+        "valve_opening",
+        "valve_function",
+        "pressure_ratio",
+        # Pipes
+        "diameter",
+        "length",
+        "viscosity",
+        # Pipes / Strainer
+        "design_flowrate",
+        "outlet_pressure",
+    }
+)
+
 
 class CoolPropProvider(AbstractProvider):
     """Default thermodynamic provider backed by CoolProp.
@@ -127,6 +154,59 @@ class CoolPropProvider(AbstractProvider):
         from .engine_version import resolve_engine_version
 
         return resolve_engine_version("coolprop")
+
+    @classmethod
+    def override_spec(cls):
+        """Inline override contract for CoolProp.
+
+        * **Provider scope** — no keys: :class:`CoolPropProviderConfig` has
+          only ``type``, which is a protected deployment key.  Any
+          provider-scoped ``coolprop_overrides`` entry therefore fails fast
+          with an explicit "unknown key" error rather than being silently
+          ignored.
+        * **Unit scope** — the explicit ``COOLPROP_UNIT_OVERRIDE_KEYS``
+          allow-list of hydraulic unit-block keys.  CoolProp units store
+          their configuration as top-level unit-block keys (not under
+          ``solver_config``), so ``unit_merge_target`` is ``"block"``.
+        """
+        from processforge.engine_config import OverrideSpec
+
+        return OverrideSpec(
+            engine="coolprop",
+            provider_keys=set(),
+            unit_keys=set(COOLPROP_UNIT_OVERRIDE_KEYS),
+            unit_merge_target="block",
+        )
+
+    def _resolve_and_check_pin(
+        self, unit_pin: "str | None"
+    ) -> "tuple[str | None, str | None]":
+        """Resolve the installed CoolProp version and validate *unit_pin*.
+
+        Returns ``(pinned_version, resolved_version)``.  Raises
+        :class:`~processforge.engine_config.EngineConfigError` on an
+        unsatisfied pin — defence-in-depth for direct provider use; the
+        standard runner path validates pins earlier via
+        ``prepare_engine_config``.
+        """
+        from processforge.engine_config import EngineConfigError
+
+        from .engine_version import version_matches
+
+        resolved = self.resolve_engine_version()
+        if unit_pin is not None and not version_matches(resolved, unit_pin):
+            hint = (
+                "Update the flowsheet pin or install a matching CoolProp."
+                if resolved
+                else "The CoolProp version could not be resolved "
+                "(check that CoolProp is installed)."
+            )
+            raise EngineConfigError(
+                f"CoolPropProvider: CoolProp version pin '{unit_pin}' is not "
+                f"satisfied by resolved version '{resolved or 'unknown'}'. "
+                + hint
+            )
+        return unit_pin, resolved
 
     def compute_unit(
         self,

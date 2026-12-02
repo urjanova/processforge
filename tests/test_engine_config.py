@@ -265,23 +265,29 @@ def test_static_validation_rejects_override_without_provider():
 
 
 def test_static_validation_engine_without_unit_overrides():
+    """Cantera declares no override contract at all — both scopes must fail fast.
+
+    IDAES and CoolProp *do* support unit-scoped overrides (hydraulic
+    unit-block keys, ``unit_merge_target='block'``), so this check pins the
+    negative case on an engine that explicitly declares no contract.
+    """
     config = {
         "metadata": {"name": "t", "version": "1.0"},
-        "providers": {"idaes": {"type": "idaes"}},
+        "providers": {"cantera": {"type": "cantera"}},
         "streams": {},
         "units": {
             "heater": {
                 "type": "SolverUnit",
-                "provider": "idaes",
+                "provider": "cantera",
                 "sim_type": "steady",
                 "solver_config": {},
-                "overrides": {"package": "x"},
+                "overrides": {"mechanism": "gri30.yaml"},
             }
         },
         "simulation": {"mode": "steady"},
     }
     errors = validate_engine_overrides(config)
-    assert any("does not support inline unit overrides" in e for e in errors)
+    assert any("does not support inline overrides" in e for e in errors)
 
 
 # ---------------------------------------------------------------------------

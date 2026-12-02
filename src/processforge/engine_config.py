@@ -110,12 +110,21 @@ class OverrideSpec:
             the unit-scoped allow-list (preferred over ``unit_keys``), and
             which validates unit override values before they merge
             (e.g. ``OpenMCSetting`` / ``FestimModel``).
+        unit_merge_target: Where unit-scoped override values are merged.
+            ``"solver_config"`` (default, FESTIM/OpenMC ``SolverUnit``
+            pattern) merges into ``unit_block["solver_config"]`` and
+            validates the merged result against ``unit_model``.
+            ``"block"`` (CoolProp/IDAES hydraulic-unit pattern) merges into
+            the top-level unit-block keys directly, because Pump/Valve/Pipes
+            units store their configuration as top-level keys rather than
+            under ``solver_config``.
     """
 
     engine: str
     provider_keys: set = field(default_factory=set)
     unit_keys: set = field(default_factory=set)
     unit_model: Optional[type] = None
+    unit_merge_target: str = "solver_config"
 
     def allowed_unit_keys(self) -> set:
         if self.unit_model is not None:
@@ -1052,17 +1061,28 @@ def prepare_engine_config(
 
         if merged_values:
             unit_block = effective["units"][unit_name]
-            base_cfg = dict(unit_block.get("solver_config", {}) or {})
-            merged_cfg = deep_merge(base_cfg, merged_values)
-            _validate_unit_override_values(
-                unit_name,
-                engine,
-                spec.unit_model,
-                base_cfg,
-                merged_cfg,
-                set(merged_values),
-            )
-            unit_block["solver_config"] = merged_cfg
+            if spec.unit_merge_target == "block":
+                # CoolProp/IDAES hydraulic units store their configuration as
+                # top-level unit-block keys (delta_p, efficiency, …) rather
+                # than under ``solver_config`` — merge directly into the
+                # block so the override is visible to ``_build_unit``.
+                for key, value in merged_values.items():
+                    unit_block[key] = value
+            else:
+                # SolverUnit pattern (FESTIM/OpenMC): merge into
+                # ``solver_config`` and validate the merged result against
+                # the engine's unit model.
+                base_cfg = dict(unit_block.get("solver_config", {}) or {})
+                merged_cfg = deep_merge(base_cfg, merged_values)
+                _validate_unit_override_values(
+                    unit_name,
+                    engine,
+                    spec.unit_model,
+                    base_cfg,
+                    merged_cfg,
+                    set(merged_values),
+                )
+                unit_block["solver_config"] = merged_cfg
 
     # ------------------------------------------------------------------
     # Phase F: strip control keys + normalise aliases.
