@@ -158,9 +158,16 @@ class TestVersionDiscovery:
         assert resolved is not None
         assert resolved == RESOLVED_COOLPROP or resolved.count(".") >= 1
 
-    def test_resolves_installed_idaes(self):
-        resolved = resolve_engine_version("idaes")
-        assert resolved is not None
+    def test_resolves_installed_idaes(self, monkeypatch):
+        from processforge.providers import engine_version as ev
+
+        def _raise(name):
+            raise PackageNotFoundError(name)
+
+        monkeypatch.setattr(ev, "_dist_version", _raise)
+        _install_fake_idaes(monkeypatch)
+        resolved = ev.resolve_engine_version("idaes")
+        assert resolved == RESOLVED_IDAES
 
     def test_module_attr_fallback_when_metadata_missing(self, monkeypatch):
         """Documented fallback: distribution metadata missing → module attr."""
