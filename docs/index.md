@@ -1,6 +1,6 @@
 # Processforge
 
-[Processforge](https://urjanova.github.io/processforge/) is an open-source Python framework for process-based modeling and simulation of chemical engineering systems.
+[Processforge](https://urjanova.github.io/processforge/) is an open-source Python framework for process-based modeling and simulation of process engineering systems.
 
 It couples hydraulic, thermal, and reactor workflows — define a flowsheet as JSON, then `pf plan` → `pf apply` → inspect the results.
 
