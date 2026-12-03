@@ -28,7 +28,7 @@ This is a simple hydraulic chain — feed → pump → valve → product — tha
 
 ## 3. Initialise the project (`pf init`)
 
-`pf init` creates the `.processforge/` and `outputs/` directories and sets up any provider environment the flowsheet needs — for containerized providers (OpenMC, FESTIM) it writes a `docker-compose.yml` and pulls the images, but never starts them:
+`pf init` creates the `.processforge/` and `outputs/` directories and sets up any provider environment the flowsheet needs — for containerized providers (OpenMC, FESTIM) it writes a `docker-compose.yml` and pulls the images, but doesn't start them, it will give you instructions and a command to run it:
 
 ```bash
 pf init flowsheets/hydraulic-chain.json
