@@ -7,12 +7,6 @@ New to Processforge? This guide walks you from install to solved results in ten 
 Processforge provides the `pf` command-line tool. Install it with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv tool install processforge
-```
-
-CoolProp-backed units need the extra dependency:
-
-```bash
 uv tool install "processforge[coolprop]"
 ```
 
