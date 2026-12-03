@@ -2,105 +2,35 @@
 
 ![processforge-logo](images/processforge-logo.svg)
 
-A lightweight Python framework for process simulation, coupling hydraulic, thermal, and reactor workflows.
+A lightweight, open-source Python framework for high-fidelity process simulation — coupling hydraulic, thermal, and reactor workflows into a single, reproducible digital process twin.
 
-## Install
+## What can you do?
 
-Install the `pf` command-line tool with [uv](https://docs.astral.sh/uv/):
+Turn deep process knowledge into confident decisions across your plant's lifecycle.
 
-```bash
-uv tool install processforge
-```
+- **Model complex processes as flowsheets** — define materials, units, and recycle rules as declarative JSON; no solver glue to maintain.
+- **Validate before you solve** — `pf plan` checks schema, degrees of freedom, and units, so issues surface before compute time.
+- **Solve, warm-start, and persist** — `pf apply` converges steady-state models, reuses the last snapshot, and writes a unified, inspectable `pfarchive` of every run.
+- **Run dynamic regimes** — `pf run` handles transient `Tank`-based flowsheets for start-up, shut-down, and upset scenarios.
+- **Couple external engines** — orchestrate OpenMC, FESTIM, and other providers through Docker without bespoke integrations.
+- **Generate evidence, not just numbers** — every run ships structured provenance (engine versions, flowsheet hash, applied overrides) for audit and continuous oversight.
+- **Drive it from the CLI or Python** — `pf` for operators, `run_flowsheet` / `apply_flowsheet` for apps and services.
 
-For CoolProp-backed units:
+## Who is it for?
 
-```bash
-uv tool install "processforge[coolprop]"
-```
+Process and nuclear engineers, safety and licensing teams, and simulation tooling builders working in **new energy sectors — nuclear, hydrogen, and advanced process engineering** — who need a declarative, reproducible way to couple hydraulic, thermal, and reactor models and produce **regulatory-grade documentation and continuous oversight evidence** from the same models that drive design and operations.
 
-Optional solver backends:
+## Get started
 
-```bash
-uv tool install "processforge[eo]"
-uv tool install "processforge[eo-casadi]"
-uv tool install "processforge[modelica]"
-```
+See the 10-minute start: <https://urjanova.github.io/processforge/quickstart/>
 
-## Quick start
+## Documentation
 
-1. **Install the tool**
-
-   ```bash
-   uv tool install processforge
-   ```
-
-2. **Download an example flowsheet**
-
-   ```bash
-   curl -O https://raw.githubusercontent.com/urjanova/processforge/master/flowsheets/hydraulic-chain.json
-   ```
-
-3. **Initialize, plan, and apply**
-
-   ```bash
-   pf init flowsheets/hydraulic-chain.json
-   pf plan flowsheets/hydraulic-chain.json
-   pf apply flowsheets/hydraulic-chain.json
-   ```
-
-   `plan` validates the flowsheet (schema, DOF, units) without running the solver; `apply` solves it and stores a snapshot.
-
-4. **Look at the output**
-
-    `pf apply` (and `pf run`) write a single unified archive under `outputs/`:
-
-    - `outputs/<base>.pfarchive/` — the unified store for a flowsheet's solved state and outputs:
-      - `snapshots/` — Zarr store of converged state vectors (one group per successful `pf apply`), each with `x`/`x_delta` arrays and config/var-name/metadata attributes, plus a `latest` pointer (powers warm-start, drift detection, and homotopy).
-      - `runs/<run_id>.json` — the run manifest: every stream and unit engine output (values, units, dtypes, shapes) and run provenance (backend, version, flowsheet hash).
-      - `outputs/streams/<name>.json` — per-stream timeseries from the solve.
-      - `artifacts.json` — content-addressed registry of all output artifacts (local + remote URIs).
-      - `index.json` — `field_name → occurrences` index for fast cross-run lookups.
-      - `latest_run` — plain-text pointer to the most recent run.
-    - `outputs/<base>_divergence.json` — written only when both direct and homotopy solves fail on `pf apply`, capturing drifted params, solver stats, and top residual violators.
-
-    For dynamic flowsheets with Tank units, use `pf run` (not `pf apply`, which is steady-state EO only) to solve with the dynamic engine.
-
-## Python API
-
-### Low-level API
-
-```python
-from processforge import EOFlowsheet, validate_flowsheet
-
-config = validate_flowsheet("flowsheets/hydraulic-chain.json")
-fs = EOFlowsheet(config, backend="scipy")
-results = fs.run()
-```
-
-### High-level runner (web-app friendly)
-
-```python
-from processforge import run_flowsheet
-
-result = run_flowsheet("flowsheets/hydraulic-chain.json")
-print(result.run_id, result.status, result.remote_uris)
-```
-
-`run_flowsheet` and `apply_flowsheet` perform the full CLI lifecycle
-(validate, health-check, solve, persist, and upload the pfarchive to S3) and
-return structured results instead of calling `SystemExit`. See
-[docs/usage.md](docs/usage.md) for a FastAPI + S3/Railway example.
-
-## Usage
-See the [usage guide](docs/usage.md) for CLI commands and workflows.
-
-Individual providers (e.g. FESTIM, OpenMC) can be run via Docker images using the provider image contract.
-
-## Flowsheets
-The core of Processforge is the flowsheet JSON format, which defines materials, units, and recycle rules. See below for more information on the formats and example flowsheets.
-- [docs/flowsheets.md](docs/flowsheets.md) : flowsheet JSON format, materials, units, and recycle rules
-- [flowsheets/](flowsheets/) : example flowsheets shipped with the repo
-
+- [Commands reference](https://urjanova.github.io/processforge/commands/)
+- [Usage guide](https://urjanova.github.io/processforge/usage/) — workflow, outputs, Python API
+- [Flowsheets](https://urjanova.github.io/processforge/flowsheets/) — the JSON format
+- [Units](https://urjanova.github.io/processforge/units/)
+- [Providers](https://urjanova.github.io/processforge/provider-docker-images/)
 
 ## License
 
