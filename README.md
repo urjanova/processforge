@@ -21,7 +21,7 @@ Turn deep process knowledge into confident decisions across your plant's lifecyc
 
 ## Get started
 
-See the [10-minute start](https://urjanova.github.io/processforge/quickstart/) 
+See the [10-minute start →](https://urjanova.github.io/processforge/quickstart/) 
 
 ## License
 
