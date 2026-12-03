@@ -26,7 +26,19 @@ curl -O https://raw.githubusercontent.com/urjanova/processforge/master/flowsheet
 
 This is a simple hydraulic chain — feed → pump → valve → product — that runs with no Docker or external services required.
 
-## 3. Preview safely (`pf plan`)
+## 3. Initialise the project (`pf init`)
+
+`pf init` creates the `.processforge/` and `outputs/` directories and sets up any provider environment the flowsheet needs — for containerized providers (OpenMC, FESTIM) it writes a `docker-compose.yml` and pulls the images, but never starts them:
+
+```bash
+pf init flowsheets/hydraulic-chain.json
+```
+
+![Plan output preview](./images/quickstart/pf-init.png)
+
+The hydraulic chain has no Docker providers, so this just creates the project directories. It's safe to re-run.
+
+## 4. Preview safely (`pf plan`)
 
 `pf plan` validates the flowsheet (schema, degrees of freedom, units) and generates a diagram — it does **not** run the solver:
 
@@ -34,11 +46,11 @@ This is a simple hydraulic chain — feed → pump → valve → product — tha
 pf plan flowsheets/hydraulic-chain.json
 ```
 
-![Plan output preview — paste your screenshot here](./images/quickstart-plan.png)
+![Plan output preview](./images/quickstart/pf-plan.png)
 
 If anything is wrong, `pf plan` reports it before you spend time solving.
 
-## 4. Solve the flowsheet (`pf apply`)
+## 5. Solve the flowsheet (`pf apply`)
 
 `pf apply` runs the solver, warm-starts from any previous converged state, and saves a snapshot on success:
 
@@ -46,11 +58,11 @@ If anything is wrong, `pf plan` reports it before you spend time solving.
 pf apply flowsheets/hydraulic-chain.json
 ```
 
-![Apply output preview — paste your screenshot here](./images/quickstart-apply.png)
+![Apply output preview](./images/quickstart/pf-apply.png)
 
 Results are written to a single archive under `outputs/`.
 
-## 5. See the results (`pf runs`)
+## 6. See the results (`pf runs`)
 
 List every run for the flowsheet:
 
@@ -58,17 +70,18 @@ List every run for the flowsheet:
 pf runs flowsheets/hydraulic-chain.json
 ```
 
+![pf runs results table — paste your screenshot here](./images/quickstart/pf-runs.png)
 Then show the most recent run's solved stream table (T, P, flowrate per stream):
 
 ```bash
 pf runs flowsheets/hydraulic-chain.json latest
 ```
 
-![pf runs results table — paste your screenshot here](./images/quickstart-runs.png)
+![pf runs results table — paste your screenshot here](./images/quickstart/pf-run-latest.png)
 
 Want more detail? Add `--schema` for the full stream/variable schema, or `--cae` for a Claims/Arguments/Evidence assurance report (see [CAE](cae.md)).
 
-## 6. Visualize (`pf diagram`)
+## 7. Visualize (`pf diagram`)
 
 Generate a Mermaid diagram of the flowsheet:
 
@@ -76,7 +89,7 @@ Generate a Mermaid diagram of the flowsheet:
 pf diagram flowsheets/hydraulic-chain.json
 ```
 
-![Flowsheet diagram — paste your screenshot here](./images/quickstart-diagram.png)
+![Flowsheet diagram — paste your screenshot here](./images/quickstart/pf-diagram.png)
 
 ## Where to go next
 
