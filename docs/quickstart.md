@@ -18,10 +18,12 @@ uv tool install "processforge[coolprop]"
 
 ## 2. Get an example flowsheet
 
-Download a flowsheet to try:
+Download a flowsheet into a `flowsheets/` directory — the path all other docs use:
 
 ```bash
-curl -O https://raw.githubusercontent.com/urjanova/processforge/master/flowsheets/hydraulic-chain.json
+mkdir -p flowsheets
+curl -o flowsheets/hydraulic-chain.json \
+  https://raw.githubusercontent.com/urjanova/processforge/master/flowsheets/hydraulic-chain.json
 ```
 
 This is a simple hydraulic chain — feed → pump → valve → product — that runs with no Docker or external services required.

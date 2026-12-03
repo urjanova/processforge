@@ -35,7 +35,8 @@ curl -o cae/cases/hydraulic-cae.ca.yaml \
 Your working directory should now look like:
 
 ```
-./hydraulic-chain.json
+./flowsheets/
+    hydraulic-chain.json
 ./cae/
     index.yaml
     cases/
@@ -47,17 +48,17 @@ directory looking for a `cae/index.yaml`, so once the files are in place no
 extra flag is needed:
 
 ```bash
-pf runs hydraulic-chain.json latest --cae
+pf runs flowsheets/hydraulic-chain.json latest --cae
 ```
 
 If your CAE files live somewhere else, point at them with `--cae-dir` or the
 `PROCESSFORGE_CAE_DIR` environment variable:
 
 ```bash
-pf runs hydraulic-chain.json latest --cae --cae-dir /path/to/cae
+pf runs flowsheets/hydraulic-chain.json latest --cae --cae-dir /path/to/cae
 # or
 export PROCESSFORGE_CAE_DIR=/path/to/cae
-pf runs hydraulic-chain.json latest --cae
+pf runs flowsheets/hydraulic-chain.json latest --cae
 ```
 
 > The `index.yaml` lists a case for each shipped flowsheet. You only need the
