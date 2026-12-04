@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.9] - 2026-12-02
+
+### Added
+- **Tank gas-cushion pressure mode:** `pressure_mode: "gas_cushion"` models a closed ideal-gas headspace whose pressure follows the liquid inventory. Requires a positive `volume`.
+- **Dynamic hydraulic boundary feedback:** `HydraulicNetwork.set_boundary_pressure()` applies a gas-cushion tank's evolving pressure as the next timestep's boundary.
+
+### Changed
+- **Pump curve consistency:** A configured `pump_curve` now drives outlet pressure, power, and temperature rise; `delta_p` is ignored (with a warning) when both are set.
+- **Hydraulic solver tolerances:** `ftol`/`gtol` tightened to `min(tol, 1e-12)` so small dynamic boundary moves aren't accepted as converged.
+- **Schema:** Tank `volume` now requires `exclusiveMinimum: 0` and documents `pressure_mode` (`fixed` | `gas_cushion`).
+
 ## [0.7.8] - 2026-12-02
 
 ### Added

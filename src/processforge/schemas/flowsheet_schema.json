@@ -471,7 +471,14 @@
               "description": "Molar heat capacity [J/mol/K] override. Defaults to the provider value."
             },
             "volume": {
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0.0,
+              "description": "Total tank volume [m³]. Required for the gas-cushion tank pressure model."
+            },
+            "pressure_mode": {
+              "type": "string",
+              "enum": ["fixed", "gas_cushion"],
+              "description": "Tank pressure model. 'fixed' (default) keeps the tank a constant-pressure boundary at 'P'. 'gas_cushion' treats the tank as a closed ideal-gas headspace whose pressure follows the liquid inventory (needs 'volume')."
             },
             "initial_level": {
               "type": "number"

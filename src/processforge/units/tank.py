@@ -2,6 +2,7 @@ import copy
 import math
 
 import numpy as np
+from loguru import logger
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 from dataclasses import dataclass
@@ -15,6 +16,61 @@ from .registry import register_unit
 # This is not silently used — it is only a last resort when neither the
 # thermodynamic provider nor an explicit ``cp`` unit parameter is available.
 TANK_CP_FALLBACK = 75.3
+
+# Ideal-gas constant [J/mol/K] used by the gas-cushion tank pressure model.
+R_GAS = 8.314462618
+
+#: Supported tank pressure modes.
+TANK_PRESSURE_MODES = frozenset({"fixed", "gas_cushion"})
+
+
+def gas_cushion_moles(
+    volume: float, liquid_volume: float, P0: float, T0: float
+) -> float:
+    """Moles of ideal gas in a tank headspace at its initial state.
+
+    Args:
+        volume: Total tank volume [m³].
+        liquid_volume: Initial liquid volume [m³].
+        P0: Initial tank pressure [Pa].
+        T0: Initial tank temperature [K].
+
+    Returns:
+        Gas inventory [mol] — constant for a closed cushion.
+    """
+    v_gas = float(volume) - float(liquid_volume)
+    if v_gas <= 0.0:
+        raise ValueError(
+            f"Gas-cushion tank volume ({volume} m³) must exceed the initial "
+            f"liquid volume ({liquid_volume:.6g} m³)."
+        )
+    return float(P0) * v_gas / (R_GAS * float(T0))
+
+
+def gas_cushion_pressure(
+    volume: float,
+    liquid_volume: float,
+    gas_moles: float,
+    T: float,
+    min_gas_fraction: float = 1e-3,
+) -> float:
+    """Pressure [Pa] of a closed ideal-gas cushion at constant inventory.
+
+    ``P = n_gas · R · T / V_gas`` with ``V_gas = volume − liquid_volume``.
+    The gas volume is floored at ``min_gas_fraction · volume`` (with a
+    warning) so a nearly full tank does not produce an unbounded pressure.
+    """
+    v_gas = float(volume) - float(liquid_volume)
+    v_min = max(1e-12, float(min_gas_fraction) * float(volume))
+    if v_gas < v_min:
+        logger.warning(
+            "Gas-cushion tank is (nearly) full: headspace floored at "
+            f"{v_min:.3g} m³ — pressure clamped. Check the tank volume and "
+            "inventory."
+        )
+        v_gas = v_min
+    return float(gas_moles) * R_GAS * float(T) / v_gas
+
 
 def _finite(value):
     """Coerce *value* to a finite float, or return ``None``."""
@@ -136,8 +192,12 @@ class Tank(BaseUnitMixin):
       - outlet_flow: molar flowrate out [mol/s] (constant)
       - initial_n: {comp: moles} initial contents (dict)
       - initial_T: initial temperature [K]
-      - P: pressure in Pa (assumed constant; the energy balance evaluates
-        both inlet and outlet enthalpy at this pressure)
+      - P: pressure in Pa. In ``"fixed"`` pressure mode (default) the tank is
+        a constant-pressure boundary and the energy balance evaluates both
+        inlet and outlet enthalpy at this pressure. In ``"gas_cushion"`` mode
+        this is the *initial* pressure of a closed ideal-gas headspace.
+      - pressure_mode: ``"fixed"`` (default) or ``"gas_cushion"``
+      - volume: total tank volume [m³] (required for ``"gas_cushion"``)
       - duty: heat duty [W] applied to tank (positive heats)
       - flow_in: molar inlet flowrate [mol/s] (used if inlet stream not providing flowrate)
       - cp: (optional) explicit molar heat capacity [J/mol/K] used only when
@@ -157,6 +217,51 @@ class Tank(BaseUnitMixin):
         self.flow_in = params.get("flow_in", 1.0)  # mol/s if inlet doesn't specify
         # Explicit molar Cp override [J/mol/K] — provider properties always win.
         self.cp = params.get("cp")
+        # Pressure model: "fixed" (constant-P boundary) or "gas_cushion"
+        # (closed ideal-gas headspace whose pressure follows the inventory).
+        self.pressure_mode = params.get("pressure_mode", "fixed")
+        if self.pressure_mode not in TANK_PRESSURE_MODES:
+            raise ValueError(
+                f"Tank '{self.name}': pressure_mode must be one of "
+                f"{sorted(TANK_PRESSURE_MODES)}; got {self.pressure_mode!r}"
+            )
+        self.volume = _finite(params.get("volume"))
+        if self.pressure_mode == "gas_cushion":
+            if self.volume is None or self.volume <= 0.0:
+                raise ValueError(
+                    f"Tank '{self.name}': pressure_mode 'gas_cushion' needs a "
+                    "positive 'volume' [m³]."
+                )
+
+    def molar_volume(self, z: dict, T: float, P: float) -> float:
+        """Molar volume [m³/mol] from the provider or explicit overrides.
+
+        Falls back to ``molar_mass / density`` when either the provider or the
+        explicit parameters only supply those. Raises a clear error when no
+        usable value is available — no hard-coded fluid default.
+        """
+        provider = getattr(self, "_provider", None)
+        if provider is not None:
+            try:
+                props = provider.get_thermo_properties({"z": z, "T": T, "P": P})
+                v = _finite(props.get("molar_volume"))
+                if v is not None and v > 0.0:
+                    return v
+                rho = _finite(props.get("density"))
+                mw = _finite(props.get("molar_mass"))
+                if rho and mw and rho > 0.0:
+                    return mw / rho
+            except Exception:  # noqa: BLE001 — fall through to explicit params
+                pass
+        rho = _finite(self.params.get("density"))
+        mw = _finite(self.params.get("molar_mass"))
+        if rho and mw and rho > 0.0:
+            return mw / rho
+        raise RuntimeError(
+            f"Tank '{self.name}': gas-cushion pressure needs a molar volume, "
+            "but the provider did not supply one and no explicit "
+            "'density' + 'molar_mass' (or 'molar_volume') is set."
+        )
 
     def _get_thermo_properties(self, z: dict, T: float, P: float) -> dict:
         """Route thermo calls through the attached provider when available."""
@@ -364,11 +469,33 @@ class Tank(BaseUnitMixin):
             atol=1e-8,
         )
 
+        # Pressure series. Fixed mode holds ``P``; gas-cushion mode recomputes
+        # the headspace pressure from the integrated inventory at each sample.
+        if self.pressure_mode == "gas_cushion":
+            n_tot0 = max(1e-12, sum(n0))
+            z0 = {c: self.initial_n.get(c, 0.0) / n_tot0 for c in comps}
+            v_liq0 = n_tot0 * self.molar_volume(z0, self.initial_T, self.P)
+            gas_moles = gas_cushion_moles(self.volume, v_liq0, self.P, self.initial_T)
+            P_series: list[float] = []
+            P_prev = float(self.P)
+            for i in range(len(sol.t)):
+                n_vec = sol.y[:-1, i]
+                n_tot = max(1e-12, sum(n_vec))
+                z = {c: max(0.0, n_vec[j]) / n_tot for j, c in enumerate(comps)}
+                v_liq = n_tot * self.molar_volume(z, sol.y[-1, i], P_prev)
+                P_prev = gas_cushion_pressure(
+                    self.volume, v_liq, gas_moles, sol.y[-1, i]
+                )
+                P_series.append(P_prev)
+            self.P = P_series[-1] if P_series else self.P
+        else:
+            P_series = [self.P] * len(sol.t)
+
         # Reformat results into a timeseries dictionary for the outlet stream
         outlet_ts = {
             "time": sol.t.tolist(),
             "T": sol.y[-1, :].tolist(),
-            "P": [self.P] * len(sol.t),
+            "P": P_series,
             "flowrate": [self.outflow] * len(sol.t),
         }
         # Add composition timeseries

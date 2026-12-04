@@ -14,7 +14,7 @@ from .types import EngineOutput, FlowsheetConfig, MergedInletTimeseries, StreamT
 from .solver import Solver
 from .providers.manager import UnitProviderConfig
 from .units.registry import get_unit_class
-from .units.tank import TANK_CP_FALLBACK
+from .units.tank import TANK_CP_FALLBACK, gas_cushion_moles, gas_cushion_pressure
 from .hydraulic_network import build_hydraulic_network
 
 _UNIT_META_KEYS = {"type", "in", "out", "material", "material_mix", "provider"}
@@ -1197,6 +1197,13 @@ class Flowsheet:
                         unit, inlet_snapshot, tank_states[unit_name], dt, components,
                         F_out=F_out,
                     )
+                    # Dynamic tank pressure (gas cushion) must become the next
+                    # timestep's hydraulic boundary pressure.
+                    if getattr(unit, "pressure_mode", "fixed") == "gas_cushion":
+                        connected = self._get_unit_inlets(unit_name) + self._get_unit_outlets(unit_name)
+                        network.set_boundary_pressure(
+                            connected, tank_states[unit_name]["P"]
+                        )
                 else:
                     outlet_snapshot = unit.run(inlet_snapshot)
 
@@ -1578,6 +1585,20 @@ class Flowsheet:
         T = state["T"]
         n_tot = max(1e-12, sum(n.values()))
 
+        # Gas-cushion tanks carry a closed ideal-gas headspace; initialise the
+        # gas inventory lazily from the current (initial) inventory so both the
+        # driver-created state and the FMU template's {"n", "T"} state work.
+        pressure_mode = getattr(unit, "pressure_mode", "fixed")
+        if pressure_mode == "gas_cushion" and state.get("gas_moles") is None:
+            state = dict(state)
+            x0 = {c: n.get(c, 0.0) / n_tot for c in components}
+            P_guess = float(state.get("P", unit.P))
+            v_liq0 = n_tot * unit.molar_volume(x0, T, P_guess)
+            state["gas_moles"] = gas_cushion_moles(
+                unit.volume, v_liq0, P_guess, T
+            )
+            state["P"] = P_guess
+
         # Inlet properties
         F_in = inlet_snapshot.get("flowrate", 0.0)
         z_in = inlet_snapshot.get("z", {})
@@ -1628,13 +1649,28 @@ class Flowsheet:
         # New state
         new_state = {"n": new_n, "T": new_T}
 
-        # Outlet snapshot
+        # Tank pressure. Fixed mode keeps the constant boundary pressure;
+        # gas-cushion mode follows the inventory through the ideal-gas law.
         new_n_tot = max(1e-12, sum(new_n.values()))
+        new_x = {c: new_n.get(c, 0.0) / new_n_tot for c in components}
+        P_prev = float(state.get("P", unit.P))
+        if pressure_mode == "gas_cushion":
+            v_liq = new_n_tot * unit.molar_volume(new_x, new_T, P_prev)
+            new_P = gas_cushion_pressure(
+                unit.volume, v_liq, state["gas_moles"], new_T
+            )
+            unit.P = new_P
+        else:
+            new_P = unit.P
+        new_state["P"] = new_P
+        new_state["gas_moles"] = state.get("gas_moles")
+
+        # Outlet snapshot
         outlet_snapshot = {
             "T": new_T,
-            "P": unit.P,
+            "P": new_P,
             "flowrate": F_out,
-            "z": {c: new_n.get(c, 0.0) / new_n_tot for c in components}
+            "z": new_x,
         }
 
         return outlet_snapshot, new_state

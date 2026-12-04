@@ -212,6 +212,34 @@ class HydraulicNetwork:
                 total += self._last_flows.get(el.name, 0.0)
         return total
 
+    def set_boundary_pressure(
+        self, stream_names: list[str], pressure: float
+    ) -> set[str]:
+        """Update the fixed pressure of the given streams in place.
+
+        Used by dynamic tanks whose pressure evolves with their inventory
+        (``pressure_mode: "gas_cushion"``): the next :meth:`solve` call then
+        uses the updated boundary.  Streams that are not registered boundaries
+        are ignored.
+
+        Returns:
+            The set of canonical nodes that were updated.
+        """
+        pressure = float(pressure)
+        updated: set[str] = set()
+        for node in {self._canonical(s) for s in stream_names}:
+            if node in self.fixed_pressures:
+                if not math.isclose(
+                    self.fixed_pressures[node], pressure, rel_tol=1e-12, abs_tol=1e-9
+                ):
+                    logger.debug(
+                        f"Hydraulic boundary '{node}': "
+                        f"{self.fixed_pressures[node]:.6g} Pa -> {pressure:.6g} Pa"
+                    )
+                self.fixed_pressures[node] = pressure
+                updated.add(node)
+        return updated
+
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
@@ -336,13 +364,21 @@ class HydraulicNetwork:
         # condition without the warning.  xtol is left disabled because a small
         # step can still leave a large residual on badly scaled networks; the
         # residual is checked explicitly below instead.
+        #
+        # ftol/gtol are tightened below ``self.tol`` because dynamic tank
+        # boundaries move a little every timestep: the warm start is then a
+        # near-solution whose scaled residual (e.g. 1e-6 for a 1 Pa boundary
+        # move) sits above ``self.tol``, and the default 1e-8 termination
+        # criteria can accept that point without iterating.  The explicit
+        # residual check below remains the gate.
+        solver_tol = min(self.tol, 1e-12)
         result = least_squares(
             lambda x: self._residuals(x, closed),
             x0,
             x_scale=x_scale,
-            ftol=self.tol,
+            ftol=solver_tol,
             xtol=None,
-            gtol=self.tol,
+            gtol=solver_tol,
             max_nfev=max(500, self.max_iter * 20),
         )
         self._last_x = result.x.copy()

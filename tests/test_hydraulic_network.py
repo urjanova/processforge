@@ -12,12 +12,14 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from loguru import logger
 
 from processforge.hydraulic_network import (
     HydraulicElement,
     HydraulicNetwork,
     build_hydraulic_network,
 )
+from processforge.units.pump import Pump
 from processforge.units.hydraulics import (
     HydraulicConfigError,
     HydraulicSolveError,
@@ -881,3 +883,95 @@ class TestHydraulicDOF:
                 cfg = json.load(f)
             report = analyze_dof(cfg)
             assert report.system_dof == 0, (rel, [r.issues for r in report.per_unit if r.issues])
+
+
+# ---------------------------------------------------------------------------
+# Pump unit: curve-consistent pressure / power / temperature
+# ---------------------------------------------------------------------------
+
+
+class TestPumpCurveUnit:
+    """The Pump unit must use the curve rise for P, power and dT.
+
+    Regression for the inconsistency where the hydraulic network took the
+    pressure rise from ``pump_curve`` while the unit's temperature rise kept
+    using the fixed ``delta_p``.
+    """
+
+    class _FakeProvider:
+        def compute_unit(self, unit_type, params, inlet):
+            return None
+
+        def get_thermo_properties(self, state):
+            return {
+                "molar_volume": 1.8e-5,
+                "cp": 75.3,
+                "Cp": 75.3,
+                "density": 997.0,
+                "molar_mass": 0.018,
+            }
+
+    def _pump(self, **kwargs):
+        pump = Pump("p", **kwargs)
+        pump._provider = self._FakeProvider()
+        return pump
+
+    def test_curve_rise_drives_outlet_pressure_and_temperature(self):
+        pump = self._pump(
+            pump_curve={
+                "flow": [0.0, 1.0, 2.0],
+                "delta_p": [400000.0, 300000.0, 100000.0],
+            },
+            efficiency=0.8,
+        )
+        inlet = {"z": {"Water": 1.0}, "T": 298.15, "P": 101325.0, "flowrate": 1.0}
+        outlet = pump.run(inlet)
+
+        expected_rise = pump_pressure_rise(
+            1.0,
+            None,
+            fit_pump_curve([(0.0, 400000.0), (1.0, 300000.0), (2.0, 100000.0)]),
+        )
+        assert outlet["P"] == pytest.approx(101325.0 + expected_rise, rel=1e-12)
+        expected_dT = 1.8e-5 * expected_rise * (1.0 - 0.8) / (0.8 * 75.3)
+        assert outlet["T"] - 298.15 == pytest.approx(expected_dT, rel=1e-9)
+
+    def test_curve_rise_decreases_with_flow(self):
+        pump = self._pump(
+            pump_curve={
+                "flow": [0.0, 1.0, 2.0],
+                "delta_p": [400000.0, 300000.0, 200000.0],
+            }
+        )
+        low = pump.run(
+            {"z": {"Water": 1.0}, "T": 298.15, "P": 101325.0, "flowrate": 0.5}
+        )
+        high = pump.run(
+            {"z": {"Water": 1.0}, "T": 298.15, "P": 101325.0, "flowrate": 1.5}
+        )
+        assert low["P"] > high["P"]
+
+    def test_both_delta_p_and_curve_warns_and_uses_curve(self):
+        records: list = []
+        handler_id = logger.add(records.append, level="WARNING")
+        try:
+            pump = self._pump(
+                delta_p=5e5,
+                pump_curve={"flow": [0.0, 1.0], "delta_p": [400000.0, 300000.0]},
+            )
+        finally:
+            logger.remove(handler_id)
+
+        assert any("both 'delta_p' and 'pump_curve'" in str(r) for r in records)
+        outlet = pump.run(
+            {"z": {"Water": 1.0}, "T": 298.15, "P": 1e5, "flowrate": 0.5}
+        )
+        # Two-point curve is a straight line: 4e5 - 1e5*F -> 3.5e5 at F=0.5.
+        assert outlet["P"] == pytest.approx(1e5 + 3.5e5)
+
+    def test_fixed_delta_p_without_curve(self):
+        pump = self._pump(delta_p=2e5)
+        outlet = pump.run(
+            {"z": {"Water": 1.0}, "T": 298.15, "P": 1e5, "flowrate": 1.0}
+        )
+        assert outlet["P"] == pytest.approx(3e5)
