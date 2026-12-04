@@ -34,12 +34,14 @@ Processforge flowsheets are defined as JSON files. Use `simulation.mode` to sele
   },
   "simulation": {
     "mode": "steady",
-    "backend": "scipy"
+    "solver": "scipy"
   }
 }
 ```
 
-The optional `backend` key selects the EO solver backend: `"scipy"`, `"pyomo"`, or `"casadi"`. Defaults to `"scipy"`.
+The optional `solver` key selects the EO numerical solver for the assembled steady-state system `F(x)=0`: `"scipy"`, `"pyomo"`, or `"casadi"`. Defaults to `"scipy"` via `default_solver`.
+
+> `simulation.solver` is the EO numerical solver. It is **not** the same as the top-level `providers` block: `providers` selects thermophysical/unit-operation engines (e.g. `coolprop`, `idaes`, `openmc`) per unit and stream, while `solver` selects how the assembled nonlinear system is solved numerically.
 
 ## Materials and composition
 

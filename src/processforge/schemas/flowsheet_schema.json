@@ -552,16 +552,16 @@
             "dynamic"
           ]
         },
-        "backend": {
+        "solver": {
           "type": "string",
           "enum": [
             "pyomo",
             "casadi",
             "scipy"
           ],
-          "description": "EO solver backend for steady-state mode. Overrides default_backend."
+          "description": "EO numerical solver for the assembled steady-state system F(x)=0. Distinct from the top-level 'providers' block (thermophysical engines). Overrides default_solver."
         },
-        "default_backend": {
+        "default_solver": {
           "type": "string",
           "enum": [
             "pyomo",
@@ -569,7 +569,7 @@
             "scipy"
           ],
           "default": "scipy",
-          "description": "EO solver backend used when 'backend' is omitted. Defaults to 'scipy'."
+          "description": "EO numerical solver used when 'solver' is omitted. Defaults to 'scipy'."
         },
         "t0": {
           "type": "number",

@@ -28,8 +28,10 @@ class EOFlowsheet:
 
     Args:
         config: Validated flowsheet configuration dict.
-        backend: EO solver backend — ``"pyomo"`` (default), ``"casadi"``,
-                 or ``"scipy"``.
+        backend: Explicit EO solver override — ``"pyomo"``, ``"casadi"``,
+                 or ``"scipy"``. When omitted, ``simulation.solver`` (then
+                 ``simulation.default_solver``) selects the solver; both
+                 fall back to ``"scipy"``.
 
     Raises:
         NotImplementedError: If the flowsheet contains a Tank unit (dynamic
@@ -46,12 +48,12 @@ class EOFlowsheet:
         self.config = config
         self.source_config = config
         self._prepared = prepared
-        # Resolve backend: explicit arg > simulation.backend > simulation.default_backend > "scipy"
+        # Resolve solver: explicit arg > simulation.solver > simulation.default_solver > "scipy"
         sim_cfg = config.get("simulation", {})
         self.backend = (
             backend
-            or sim_cfg.get("backend")
-            or sim_cfg.get("default_backend", "scipy")
+            or sim_cfg.get("solver")
+            or sim_cfg.get("default_solver", "scipy")
         )
         self._unit_objects: dict = {}
         self._provider_map: ProviderMap | None = None
@@ -278,7 +280,7 @@ class EOFlowsheet:
             raise NotImplementedError(
                 f"CanteraProvider is not compatible with backend='{self.backend}'. "
                 "Cantera thermo calls are not symbolically differentiable. "
-                "Use backend='scipy' (or omit 'backend' — it defaults to 'scipy')."
+                "Use solver='scipy' (or omit 'solver' — it defaults to 'scipy')."
             )
 
     def _check_no_tank(self) -> None:

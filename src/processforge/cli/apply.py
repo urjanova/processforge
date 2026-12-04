@@ -12,10 +12,10 @@ from ..runner import ProcessforgeRunError, apply_flowsheet
 
 def apply(
     flowsheet: str = typer.Argument(help="Path to the flowsheet JSON file"),
-    backend: Literal["scipy", "pyomo", "casadi"] | None = typer.Option(
+    solver: Literal["scipy", "pyomo", "casadi"] | None = typer.Option(
         None,
-        "--backend",
-        help="Override the flowsheet's simulation.backend",
+        "--solver",
+        help="Override the flowsheet's simulation.solver",
     ),
     tolerance: float = typer.Option(
         1e-6,
@@ -37,7 +37,7 @@ def apply(
     try:
         result = apply_flowsheet(
             flowsheet,
-            backend=backend,
+            backend=solver,
             tolerance=tolerance,
             max_iter=max_iter,
             skip_homotopy=skip_homotopy,

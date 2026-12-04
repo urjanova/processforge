@@ -533,7 +533,7 @@ def _closed_loop_config(cv_makeup=1.04e-6, cv_bleed=8.15e-7, hydraulics=True):
         "t0": 0.0,
         "tf": 5.0,
         "dt": 1.0,
-        "backend": "scipy",
+        "solver": "scipy",
     }
     if hydraulics:
         sim["hydraulics"] = {"enabled": True, "tol": 1e-8, "max_iter": 200}

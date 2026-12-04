@@ -25,7 +25,7 @@ pf apply flowsheets/hydraulic-chain.json
 pf run flowsheets/closed-loop-chain.json [--export-images]
 pf diagram flowsheets/hydraulic-chain.json [--format svg] [--output-dir diagrams/]
 pf export-modelica flowsheets/hydraulic-chain.json [--output-dir modelica/] [--no-compile]
-pf export-fmu flowsheets/hydraulic-chain.json [--output-dir outputs/] [--backend scipy]
+pf export-fmu flowsheets/hydraulic-chain.json [--output-dir outputs/] [--solver scipy]
 ```
 
 See [Commands Reference](commands.md) for every command in detail.

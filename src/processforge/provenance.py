@@ -116,7 +116,7 @@ def build_run_info(
         platform=platform.platform(),
         processforge_version=_pf_version,
         mode=sim_cfg.get("mode", "steady"),
-        backend=sim_cfg.get("backend", "scipy"),
+        backend=sim_cfg.get("solver", sim_cfg.get("default_solver", "scipy")),
         pkg_versions=_package_versions(_KEY_PACKAGES),
         x0=x0_list,
         var_names=list(var_names) if var_names is not None else None,

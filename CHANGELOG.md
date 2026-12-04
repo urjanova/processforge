@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.10] - 2026-12-04
+
+### Changed
+- **Renamed `simulation.backend` → `simulation.solver`** (and `simulation.default_backend` → `simulation.default_solver`). The new name disambiguates the EO numerical solver from the top-level `providers` block, which selects thermophysical engines (CoolProp, IDAES, OpenMC, …) per unit and stream. The old keys are no longer accepted.
+- **Renamed CLI flags `pf apply --backend` → `--solver` and `pf export-fmu --backend` → `--solver`.**
+- `docs/flowsheets.md` documents `simulation.solver` and clarifies the `providers` vs. `simulation.solver` distinction.
+
 ## [0.7.9] - 2026-12-02
 
 ### Added

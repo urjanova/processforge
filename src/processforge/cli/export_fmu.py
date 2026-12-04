@@ -19,10 +19,10 @@ def export_fmu(
         "-o",
         help="Directory for the output FMU (default: outputs/)",
     ),
-    backend: Literal["scipy", "pyomo", "casadi"] = typer.Option(
+    solver: Literal["scipy", "pyomo", "casadi"] = typer.Option(
         "scipy",
-        "--backend",
-        help="EO solver backend for steady-state mode (default: scipy)",
+        "--solver",
+        help="EO solver for steady-state mode (default: scipy)",
     ),
     pathsim: bool = typer.Option(
         False,
@@ -36,7 +36,7 @@ def export_fmu(
     from ..fmu import build_fmu  # local import — pythonfmu is optional
 
     output_dir = output_dir or "outputs"
-    backend = backend or "scipy"
+    backend = solver or "scipy"
 
     try:
         fmu_path = build_fmu(

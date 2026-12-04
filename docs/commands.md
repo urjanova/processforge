@@ -95,7 +95,7 @@ pf export-modelica flowsheets/hydraulic-chain.json [--output-dir modelica/] [--n
 **What it does:** exports a flowsheet as an FMI 2.0 co-simulation FMU.
 
 ```bash
-pf export-fmu flowsheets/hydraulic-chain.json [--output-dir outputs/] [--backend scipy]
+pf export-fmu flowsheets/hydraulic-chain.json [--output-dir outputs/] [--solver scipy]
 ```
 
 ## Global options
