@@ -9,6 +9,9 @@
       "type": "festim",
       "url": "http://localhost:9002",
       "output_dir": "festim"
+    },
+    "coolprop": {
+      "type": "coolprop"
     }
   },
   "materials": {

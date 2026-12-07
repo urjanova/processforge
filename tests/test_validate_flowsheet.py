@@ -1,7 +1,28 @@
-"""Tests for flowsheet stream-connectivity validation."""
+"""Tests for flowsheet stream-connectivity and provider-reference validation."""
+import json
+from pathlib import Path
+
 import pytest
 
-from processforge.utils.validate_flowsheet import check_stream_connectivity
+from processforge.utils.validate_flowsheet import (
+    _check_provider_references,
+    _validate_config_impl,
+    check_stream_connectivity,
+)
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_TDS_FLOWSHEET = _REPO_ROOT / "flowsheets" / "festim" / "tds_tungsten.json"
+
+
+def _tds_config_without_coolprop():
+    """Load the FESTIM TDS flowsheet and remove its coolprop provider.
+
+    This reproduces the no-coolprop case where thermo references must be
+    explicit — the case that used to reject stream-less SolverUnits.
+    """
+    config = json.loads(_TDS_FLOWSHEET.read_text(encoding="utf-8"))
+    config["providers"].pop("coolprop", None)
+    return config
 
 
 def _closed_loop(initial_n=True):
@@ -92,3 +113,41 @@ def test_feed_based_flowsheet_still_passes():
     }
 
     assert check_stream_connectivity(config) is None
+
+
+# ---------------------------------------------------------------------------
+# Provider references — thermo_provider requirement
+# ---------------------------------------------------------------------------
+
+
+def test_solver_unit_without_outlets_does_not_require_thermo_provider():
+    config = _tds_config_without_coolprop()
+    assert "coolprop" not in config["providers"]
+    assert "thermo_provider" not in config["units"]["tds_solver"]
+
+    # The full pipeline (schema + all semantic checks) must accept the flowsheet.
+    assert _validate_config_impl(config, "tds_tungsten.json") is config
+
+
+def test_stream_producing_unit_still_requires_thermo_provider():
+    config = _tds_config_without_coolprop()
+    config["units"]["tds_solver"]["out"] = "tds_out"
+
+    with pytest.raises(ValueError, match="omits 'thermo_provider'"):
+        _check_provider_references(config)
+
+
+def test_declared_stream_still_requires_thermo_provider():
+    config = _tds_config_without_coolprop()
+    config["streams"]["feed"] = {"components": {"H2": 1.0}}
+
+    with pytest.raises(ValueError, match="Stream 'feed' omits 'thermo_provider'"):
+        _check_provider_references(config)
+
+
+def test_unknown_explicit_thermo_provider_is_still_rejected():
+    config = _tds_config_without_coolprop()
+    config["units"]["tds_solver"]["thermo_provider"] = "mystery"
+
+    with pytest.raises(ValueError, match="references thermo_provider 'mystery'"):
+        _check_provider_references(config)

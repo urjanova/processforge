@@ -453,15 +453,21 @@ def _check_provider_references(config: dict) -> None:
     4. ``"default_provider"`` (if set) names a declared entry in ``providers``.
 
     ``coolprop`` is the built-in default thermo provider: when it is not
-    declared, every unit/stream must set its provider references explicitly;
+    declared, every unit must set ``provider`` explicitly, and units/streams
+    that need thermo properties must set ``thermo_provider`` explicitly;
     when it is declared, the references are optional but must resolve if present.
+
+    A unit only needs ``thermo_provider`` when it produces outlet streams —
+    the runtime resolves thermo exclusively for produced streams (see
+    :meth:`Flowsheet._thermo_provider`). Standalone units such as FESTIM
+    ``SolverUnit`` with no ``out`` never compute stream thermo and are exempt.
     """
     declared = set(config.get("providers", {}).keys())
     coolprop_declared = "coolprop" in declared
     # When coolprop is not declared, units must explicitly set provider,
-    # but thermo_provider defaults to CoolProp (always available).
+    # but thermo_provider is only required for units producing streams.
     required_provider = not coolprop_declared
-    required_thermo = not coolprop_declared  # will be refined below
+    required_thermo = not coolprop_declared
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -490,11 +496,14 @@ def _check_provider_references(config: dict) -> None:
             errors, declared, "Unit", unit_name,
             "provider", unit_cfg.get("provider"), required_provider,
         )
-        # thermo_provider: required only if coolprop is not declared AND no
-        # other provider handles thermo. CoolProp is always available as fallback.
+        # thermo_provider is only needed by units that produce streams; the
+        # runtime resolves thermo for outlet streams only. SolverUnits without
+        # outlets (e.g. FESTIM simulations) never compute stream thermo.
+        needs_thermo = bool(_get_unit_outlets(unit_cfg))
         _require_declared_ref(
             errors, declared, "Unit", unit_name,
-            "thermo_provider", unit_cfg.get("thermo_provider"), required_thermo,
+            "thermo_provider", unit_cfg.get("thermo_provider"),
+            required_thermo and needs_thermo,
         )
     for stream_name, stream_cfg in config.get("streams", {}).items():
         _require_declared_ref(
