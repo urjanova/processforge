@@ -180,8 +180,12 @@ def _validate_or_exit(config: dict, source_name: str) -> dict:
     except ValidationError as e:
         logger.error(f"❌ Validation failed for '{source_name}':")
         logger.error(f"   → {e.message}")
-        if e.path:
-            logger.error(f"   Path: {' → '.join(map(str, e.path))}")
+        # ``e.path`` is relative to the subschema that failed (e.g. a $ref
+        # target), so it can print just "0 → versions" with no owner context.
+        # ``absolute_path`` walks from the root of the instance.
+        absolute_path = list(e.absolute_path)
+        if absolute_path:
+            logger.error(f"   Path: {' → '.join(map(str, absolute_path))}")
         raise SystemExit(1) from e
     except ValueError as e:
         logger.error(f"❌ Semantic validation failed for '{source_name}':")

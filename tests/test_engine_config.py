@@ -192,6 +192,23 @@ def test_prepare_rejects_reserved_flat_map_keys():
         prepare_engine_config(_config(overrides={"values": {"batches": 100}}))
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("versions", ">=0.15"), ("targets", "unit:solver")],
+)
+def test_prepare_rejects_bare_string_scopes(field, value):
+    """Scoped-entry fields must be lists; bare strings are no longer normalized."""
+    config = _config()
+    config["units"]["solver"]["openmc_overrides"] = [
+        {"values": {"batches": 5}, field: value}
+    ]
+
+    with pytest.raises(
+        EngineConfigError, match=f"'{field}' must be a list of strings"
+    ):
+        prepare_engine_config(config)
+
+
 def test_static_validation_deployment_key_rejected():
     errors = validate_engine_overrides(_config(overrides={"url": "http://evil"}))
     assert any("deployment key" in e for e in errors)

@@ -3,15 +3,28 @@ import json
 from pathlib import Path
 
 import pytest
+from loguru import logger
 
 from processforge.utils.validate_flowsheet import (
     _check_provider_references,
     _validate_config_impl,
     check_stream_connectivity,
+    validate_flowsheet_dict,
 )
+
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _TDS_FLOWSHEET = _REPO_ROOT / "flowsheets" / "festim" / "tds_tungsten.json"
+
+
+@pytest.fixture
+def log_output():
+    """Capture loguru output into a list of strings."""
+    messages: list[str] = []
+    handler_id = logger.add(lambda m: messages.append(str(m)), format="{message}")
+    yield messages
+    logger.remove(handler_id)
+
 
 
 def _tds_config_without_coolprop():
@@ -151,3 +164,19 @@ def test_unknown_explicit_thermo_provider_is_still_rejected():
 
     with pytest.raises(ValueError, match="references thermo_provider 'mystery'"):
         _check_provider_references(config)
+
+
+def test_schema_error_reports_full_path(log_output):
+    """A $ref-nested schema failure must name the owning unit, not just the entry."""
+    config = json.loads(_TDS_FLOWSHEET.read_text(encoding="utf-8"))
+    config["units"]["tds_solver"]["festim_overrides"] = [
+        {"values": {"atol": 1e-12}, "versions": ">=2.0,<2.1"}
+    ]
+
+    with pytest.raises(SystemExit):
+        validate_flowsheet_dict(config, "bare-versions.json")
+
+    path_lines = [m for m in log_output if "Path:" in m]
+    assert len(path_lines) == 1
+    assert "units → tds_solver → festim_overrides → 0 → versions" in path_lines[0]
+    assert "is not of type 'array'" in "".join(log_output)

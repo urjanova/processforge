@@ -8,7 +8,8 @@
     "festim": {
       "type": "festim",
       "url": "http://localhost:9002",
-      "output_dir": "festim"
+      "output_dir": "festim",
+      "engine_version": ">=2.0"
     },
     "coolprop": {
       "type": "coolprop"
@@ -26,6 +27,29 @@
   "streams": {},
   "units": {
     "tds_solver": {
+      "festim_overrides": [
+        {
+          "versions": [">=2.0,<2.1"],
+          "values": {
+            "atol": 1e-12,
+            "rtol": 1e-12,
+            "max_iterations": 50,
+            "stepsize": {
+              "initial_value": 0.25,
+              "growth_factor": 1.05,
+              "max_stepsize": {
+                "value": 0.25
+              }
+            }
+          }
+        },
+        {
+          "versions": [">=3.0"],
+          "values": {
+            "convergence_criterion": "incremental"
+          }
+        }
+      ],
       "type": "SolverUnit",
       "provider": "festim",
       "sim_type": "hydrogen_transport_tds",

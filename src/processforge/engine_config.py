@@ -16,9 +16,11 @@ simulation *intent* (``metadata``, ``materials``, ``material_mixes``,
           {"values": {"batches": 100}, "versions": [">=0.15"], "targets": ["unit:core"]}
       ]
 
-  ``versions`` scopes an entry to resolved engine versions (PEP 440 specifier
-  strings; a bare version is an exact ``==`` match); ``targets`` scopes it to
-  ``unit:<name>`` / ``provider:<name>`` / ``engine:<type>`` / bare names.
+  ``versions`` scopes an entry to resolved engine versions (a list of PEP 440
+  specifier strings; a specifier without an operator is an exact ``==`` match);
+  ``targets`` scopes it to a list of ``unit:<name>`` / ``provider:<name>`` /
+  ``engine:<type>`` / bare names.  Both fields must be lists — a single string
+  is not accepted.
 
 Scopes are disjoint and merge like this:
 
@@ -304,14 +306,12 @@ def _normalize_block_value(
                     "missing a non-empty 'values' object."
                 )
             versions = entry.get("versions", [])
-            if isinstance(versions, str):
-                versions = [versions]
             if not isinstance(versions, list) or not all(
                 isinstance(v, str) for v in versions
             ):
                 raise EngineConfigError(
                     f"{owner_kind} '{owner_name}': '{source}' entry #{idx} "
-                    "'versions' must be a string or list of strings."
+                    "'versions' must be a list of strings."
                 )
             for spec in versions:
                 if not is_valid_version_spec(spec):
@@ -320,14 +320,12 @@ def _normalize_block_value(
                         f"has invalid PEP 440 version specifier '{spec}'."
                     )
             targets = entry.get("targets", [])
-            if isinstance(targets, str):
-                targets = [targets]
             if not isinstance(targets, list) or not all(
                 isinstance(t, str) for t in targets
             ):
                 raise EngineConfigError(
                     f"{owner_kind} '{owner_name}': '{source}' entry #{idx} "
-                    "'targets' must be a string or list of strings."
+                    "'targets' must be a list of strings."
                 )
             if any(not t for t in targets):
                 raise EngineConfigError(
